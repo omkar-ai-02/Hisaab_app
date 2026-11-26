@@ -61,7 +61,7 @@ flowchart TD
 ## Setup (< 10 minutes)
 
 ### Prerequisites
-- Python 3.11, Node.js 20, pnpm 9, Docker
+- Python 3.13, Node.js 20, pnpm 9, Docker
 - Accounts: Supabase (free), LiveKit Cloud (free), OpenRouter (free), Sarvam AI, ElevenLabs (free)
 
 ### 1. Clone & install
@@ -70,7 +70,37 @@ git clone https://github.com/YOUR_USERNAME/hisaab.git
 cd hisaab
 cp .env.example .env
 # Fill in your keys in .env
+make setup
 ```
+
+### Windows PowerShell Local Setup (per-service venvs)
+Each service uses its own Python 3.13 virtual environment (`services/api/.venv` and `services/agent/.venv`) so dependency versions never collide:
+
+```powershell
+# 1. API service
+cd services\api
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --port 8000   # always use python -m uvicorn
+
+# 2. Agent service (separate terminal)
+cd services\agent
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+> **Troubleshooting (Windows PowerShell):**
+> - **Wrong interpreter / `ModuleNotFoundError`:** Never run bare `uvicorn` — it can pick up a global Python install outside your `.venv`. Always run `python -m uvicorn app.main:app --reload --port 8000` after activating `.\.venv\Scripts\Activate.ps1` (verify with `python -c "import sys; print(sys.executable)"`).
+> - **`.env` not found / dummy `LIVEKIT_URL` (`ws://localhost`):** Both `services/api/app/config.py` and `services/agent/agent/config.py` resolve the repo-root `.env` via `Path(__file__)` automatically regardless of your working directory. However, OS/User environment variables always override `.env` — if you previously ran a local LiveKit server, clear stale variables in PowerShell:
+>   ```powershell
+>   Remove-Item Env:LIVEKIT_URL, Env:LIVEKIT_API_KEY, Env:LIVEKIT_API_SECRET -ErrorAction SilentlyContinue
+>   # And to remove permanently from Windows User env vars:
+>   [Environment]::SetEnvironmentVariable("LIVEKIT_URL", $null, "User")
+>   [Environment]::SetEnvironmentVariable("LIVEKIT_API_KEY", $null, "User")
+>   [Environment]::SetEnvironmentVariable("LIVEKIT_API_SECRET", $null, "User")
+>   ```
 
 ### 2. Apply Supabase migrations
 ```bash
@@ -118,8 +148,8 @@ make test-unit  # number parser + fuzzy match only
 | `SUPABASE_URL` | Render + Agent | Project URL |
 | `SUPABASE_ANON_KEY` | Vercel + Render + Agent | Public anon key |
 | `SUPABASE_SERVICE_KEY` | **Render only** | Admin key — never the agent |
-| `DATABASE_URL` | Render | Postgres direct URL |
-| `SECRET_KEY` | Render | FastAPI JWT signing |
+| `DATABASE_URL` | Migration scripts (optional) | Postgres direct URL |
+| `ENABLE_DOCS` | Render / local | Expose `/docs` Swagger UI (default `true`) |
 | `VITE_SUPABASE_URL` | Vercel | Public Supabase URL |
 | `VITE_SUPABASE_ANON_KEY` | Vercel | Public anon key |
 | `VITE_LIVEKIT_URL` | Vercel | LiveKit URL |

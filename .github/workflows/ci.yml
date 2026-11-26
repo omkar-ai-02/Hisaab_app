@@ -2,11 +2,23 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, master, develop]
   pull_request:
-    branches: [main]
+    branches: [main, master]
 
 jobs:
+  # ── Secret scanning ───────────────────────────────────────────────────────
+  secret-scan:
+    name: Secret Scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   # ── Python lint + type-check ──────────────────────────────────────────────
   lint-python:
     name: Lint Python
@@ -15,9 +27,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
       - name: Install ruff + mypy
-        run: pip install ruff mypy
+        run: pip install ruff==0.8.2 mypy==1.13.0
       - name: Ruff lint
         run: ruff check services/ packages/ tests/ kb/
       - name: Ruff format check
@@ -28,26 +40,22 @@ jobs:
     name: FastAPI Tests
     runs-on: ubuntu-latest
     env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-      SECRET_KEY: test-secret-key-not-for-production
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SUPABASE_URL: https://test.supabase.co
+      SUPABASE_ANON_KEY: test_anon_key_1234567890
+      SUPABASE_SERVICE_KEY: test_service_key_1234567890
       LIVEKIT_URL: wss://test.livekit.cloud
       LIVEKIT_API_KEY: test_key
-      LIVEKIT_API_SECRET: test_secret
+      LIVEKIT_API_SECRET: test_secret_123456789012345678901234
       CORS_ORIGINS: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
       - name: Install API deps
-        run: |
-          pip install -r services/api/requirements.txt
-          pip install pytest pytest-asyncio httpx
+        run: pip install -r services/api/requirements.txt
       - name: Run API tests
-        run: cd services/api && pytest tests/ -v --tb=short
+        run: cd services/api && python -m pytest tests/ -v --tb=short
 
   # ── Agent unit tests ──────────────────────────────────────────────────────
   test-agent:
@@ -56,25 +64,22 @@ jobs:
     env:
       OPENROUTER_API_KEY: test_key
       SARVAM_API_KEY: test_key
-      ELEVENLABS_API_KEY: test_key
       LIVEKIT_URL: wss://test.livekit.cloud
       LIVEKIT_API_KEY: test_key
-      LIVEKIT_API_SECRET: test_secret
+      LIVEKIT_API_SECRET: test_secret_123456789012345678901234
       SUPABASE_URL: https://test.supabase.co
-      SUPABASE_ANON_KEY: test_key
+      SUPABASE_ANON_KEY: test_anon_key_1234567890
       EMBEDDING_BACKEND: local
       SARVAM_LLM_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
       - name: Install agent deps
-        run: |
-          pip install -r services/agent/requirements.txt
-          pip install pytest pytest-asyncio
+        run: pip install -r services/agent/requirements.txt
       - name: Run agent tests
-        run: cd services/agent && pytest tests/ -v --tb=short -k "not integration"
+        run: cd services/agent && python -m pytest tests/ -v --tb=short -k "not integration"
 
   # ── Frontend build ────────────────────────────────────────────────────────
   build-web:

@@ -3,7 +3,7 @@
 # Usage: make <target>
 # ════════════════════════════════════════════════════════════════════════════
 
-.PHONY: help dev dev-api dev-agent dev-web test test-api test-agent test-unit \
+.PHONY: help setup dev dev-api dev-agent dev-web test test-api test-agent test-unit \
         lint format build push-db ingest-kb clean
 
 PYTHON   ?= python3
@@ -13,12 +13,18 @@ COMPOSE  ?= docker compose
 help:          ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*##"}{printf "  \033[36m%-20s\033[0m %s\n",$$1,$$2}'
 
+setup:         ## Create per-service Python 3.13 venvs and install dependencies
+	python -m venv services/api/.venv
+	services/api/.venv/bin/python -m pip install -r services/api/requirements.txt || services/api/.venv/Scripts/python.exe -m pip install -r services/api/requirements.txt
+	python -m venv services/agent/.venv
+	services/agent/.venv/bin/python -m pip install -r services/agent/requirements.txt || services/agent/.venv/Scripts/python.exe -m pip install -r services/agent/requirements.txt
+
 # ── Dev servers ──────────────────────────────────────────────────────────
 dev:           ## Start all services via docker-compose
 	$(COMPOSE) up --build
 
 dev-api:       ## Run FastAPI locally (reload)
-	cd services/api && uvicorn app.main:app --reload --port 8000
+	cd services/api && python -m uvicorn app.main:app --reload --port 8000
 
 dev-agent:     ## Run LiveKit agent locally (dev mode)
 	cd services/agent && $(PYTHON) -m agent.worker dev

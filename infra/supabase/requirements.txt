@@ -1,0 +1,3 @@
+# Optional deps for standalone migration helper scripts (apply_migrations.py / apply_functions.py)
+psycopg2-binary==2.9.10
+python-dotenv==1.2.4

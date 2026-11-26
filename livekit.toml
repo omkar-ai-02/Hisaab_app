@@ -9,7 +9,7 @@
 entrypoint = "agent.worker:main"
 
 # Python version
-python_version = "3.11"
+python_version = "3.13"
 
 # Requirements file (relative to services/agent)
 requirements = "requirements.txt"
