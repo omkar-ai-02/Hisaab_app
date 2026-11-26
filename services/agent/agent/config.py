@@ -60,9 +60,15 @@ class AgentSettings(BaseSettings):
 
     # ── OpenRouter ───────────────────────────────────────────────────────
     openrouter_api_key: str = Field(..., alias="OPENROUTER_API_KEY")
-    openrouter_fast_model: str = Field("google/gemini-3.5-flash-lite", alias="OPENROUTER_FAST_MODEL")
-    openrouter_quality_model: str = Field("google/gemini-3.5-flash", alias="OPENROUTER_QUALITY_MODEL")
-    openrouter_fallback_model: str = Field("deepseek/deepseek-v4.1-flash", alias="OPENROUTER_FALLBACK_MODEL")
+    openrouter_fast_model: str = Field(
+        "google/gemini-3.5-flash-lite", alias="OPENROUTER_FAST_MODEL"
+    )
+    openrouter_quality_model: str = Field(
+        "google/gemini-3.5-flash", alias="OPENROUTER_QUALITY_MODEL"
+    )
+    openrouter_fallback_model: str = Field(
+        "deepseek/deepseek-v4.1-flash", alias="OPENROUTER_FALLBACK_MODEL"
+    )
 
     # ── ElevenLabs (optional STT/TTS fallback) ──────────────────────────
     elevenlabs_api_key: str | None = Field(None, alias="ELEVENLABS_API_KEY")

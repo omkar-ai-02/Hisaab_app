@@ -1,10 +1,11 @@
 fastapi==0.115.5
 uvicorn[standard]==0.32.1
-pydantic==2.10.2
+pydantic==2.14.4
 pydantic-settings==2.6.1
-supabase==2.10.0
-# supabase==2.10.0 requires httpx<0.28 (gotrue/postgrest constraint)
-httpx==0.26.0
+# Upgraded from 2.10.0 -> 2.34.1 because 2.10.0 rejects sb_publishable_ / sb_secret_ keys
+supabase==2.34.1
+# supabase==2.34.1 supports httpx 0.28.x (older 2.10.0 required httpx==0.26.0 / <0.28)
+httpx==0.28.1
 # ES256/RS256 JWKS verification of Supabase JWTs
 PyJWT[crypto]==2.15.1
 livekit-api==0.7.1

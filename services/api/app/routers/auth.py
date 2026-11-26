@@ -1,4 +1,6 @@
-"""Auth router — Google OAuth + Email login; verifies Supabase JWT via JWKS; mints LiveKit tokens."""
+"""
+Auth router — Google OAuth + Email login; verifies Supabase JWT via JWKS; mints LiveKit tokens.
+"""
 
 from __future__ import annotations
 

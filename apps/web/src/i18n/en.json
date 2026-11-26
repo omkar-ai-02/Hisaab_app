@@ -6,6 +6,13 @@
     "subtitle": "Track your wages with your voice",
     "google_btn": "Login with Google",
     "email_btn": "Login with Email",
+    "signup_btn": "Create Account",
+    "email_placeholder": "Email address",
+    "password_placeholder": "Password (min 6 chars)",
+    "or": "or",
+    "switch_signup": "New here? Create an account",
+    "switch_signin": "Already have an account? Login",
+    "check_email": "Check your email to confirm your account, then login.",
     "consent_note": "By continuing you agree to our privacy policy"
   },
   "consent": {

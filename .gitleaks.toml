@@ -1,0 +1,21 @@
+title = "Hisaab gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow placeholder strings in .env.example and synthetic test fixtures"
+paths = [
+  '''^\.env\.example$''',
+  '''^hisaab-plan\.md$''',
+  '''^hisaab-plan-v2\.md$''',
+  '''^Supabase_Authentication_docs\.txt$''',
+]
+regexes = [
+  '''sk_your_sarvam_key_here''',
+  '''sk-or-v1-your_openrouter_key_here''',
+  '''sk_your_elevenlabs_key_here''',
+  '''anon_test_1234567890''',
+  '''service_test_1234567890''',
+  '''lk_secret_123456789012345678901234''',
+]

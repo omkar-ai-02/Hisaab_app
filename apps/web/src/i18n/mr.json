@@ -1,7 +1,5 @@
-// ⚠️ FLAGGED FOR NATIVE SPEAKER REVIEW — AI-generated Marathi strings
-// कृपया सर्व मजकूर मराठी भाषेच्या तज्ञाकडून तपासून घ्या.
-
 {
+  "_review_notice": "FLAGGED FOR NATIVE SPEAKER REVIEW — AI-generated Marathi strings. कृपया मराठी भाषेच्या तज्ञाकडून तपासून घ्या.",
   "app_name": "हिशोब",
   "tagline": "आवाजाने मजुरीचा हिशोब",
   "login": {
@@ -9,6 +7,13 @@
     "subtitle": "आपल्या मजुरीचा हिशोब ठेवा",
     "google_btn": "Google ने लॉगिन करा",
     "email_btn": "ईमेलने लॉगिन करा",
+    "signup_btn": "नवीन खाते तयार करा",
+    "email_placeholder": "ईमेल पत्ता",
+    "password_placeholder": "पासवर्ड (किमान 6 अक्षरे)",
+    "or": "किंवा",
+    "switch_signup": "नवीन वापरकर्ता? खाते तयार करा",
+    "switch_signin": "आधीच खाते आहे? लॉगिन करा",
+    "check_email": "कृपया आपला ईमेल तपासा आणि लिंकवर क्लिक करा.",
     "consent_note": "पुढे जाताना आपण आमच्या गोपनीयता धोरणाशी सहमत आहात"
   },
   "consent": {

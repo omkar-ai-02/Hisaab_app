@@ -1,0 +1,180 @@
+"""
+Real Supabase RLS integration test (Phase 1.5 / Part C.1).
+
+Auto-skipped if SUPABASE_URL, SUPABASE_ANON_KEY, or SUPABASE_SERVICE_KEY
+are missing or set to placeholder test values.
+
+Rules enforced:
+- Uses service key ONLY for creating and deleting the two ephemeral test users.
+- All data inserts, reads, updates, deletes, and compute_dues RPC calls run
+  strictly through user-scoped anon clients authenticated as User A and User B.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from supabase import Client, create_client
+
+from app.config import load_settings
+
+# Load real config (from env or repo-root .env) without failing collection if absent
+try:
+    _CFG = load_settings()
+except Exception:
+    _CFG = None
+
+
+def _has_real_supabase() -> bool:
+    if _CFG is None:
+        return False
+    url = _CFG.supabase_url or ""
+    anon = _CFG.supabase_anon_key or ""
+    svc = _CFG.supabase_service_key or ""
+    if not (url.startswith("https://") and anon and svc):
+        return False
+    return "test.supabase.co" not in url and "example.supabase.co" not in url
+
+
+pytestmark = pytest.mark.skipif(
+    not _has_real_supabase(),
+    reason="Real Supabase credentials not configured; skipping live RLS integration test",
+)
+
+
+def _create_ephemeral_user(admin: Client, label: str) -> tuple[str, str, str]:
+    email = f"rls_{label}_{uuid.uuid4().hex[:12]}@hisaab-test.example"
+    password = f"RlsTest!{uuid.uuid4().hex}"
+    res = admin.auth.admin.create_user({
+        "email": email,
+        "password": password,
+        "email_confirm": True,
+        "user_metadata": {"full_name": f"RLS {label.upper()}"},
+    })
+    assert res.user is not None
+    return str(res.user.id), email, password
+
+
+def _sign_in_anon_client(url: str, anon_key: str, email: str, password: str) -> Client:
+    client = create_client(url, anon_key)
+    auth_res = client.auth.sign_in_with_password({"email": email, "password": password})
+    assert auth_res.session is not None
+    client.postgrest.auth(auth_res.session.access_token)
+    return client
+
+
+class TestSupabaseRLSIsolation:
+    def test_cross_user_isolation_and_draft_exclusion(self) -> None:
+        assert _CFG is not None
+        url = _CFG.supabase_url
+        anon_key = _CFG.supabase_anon_key
+        admin = create_client(url, _CFG.supabase_service_key)
+
+        user_a_id: str | None = None
+        user_b_id: str | None = None
+
+        try:
+            # 1. Create two isolated test users via admin client
+            user_a_id, email_a, pass_a = _create_ephemeral_user(admin, "a")
+            user_b_id, email_b, pass_b = _create_ephemeral_user(admin, "b")
+
+            # 2. Build user-scoped clients (anon key + user JWT ONLY)
+            client_a = _sign_in_anon_client(url, anon_key, email_a, pass_a)
+            client_b = _sign_in_anon_client(url, anon_key, email_b, pass_b)
+
+            # Verify auto-created profiles row via on_auth_user_created trigger
+            prof_a = client_a.table("profiles").select("*").eq("id", user_a_id).execute()
+            assert len(prof_a.data) == 1
+            assert prof_a.data[0]["name"] == "RLS A"
+
+            # User A cannot read User B's profile
+            assert client_a.table("profiles").select("*").eq("id", user_b_id).execute().data == []
+
+            # 3. User A creates an employer + 1 draft entry (1500) + 1 confirmed entry (2000)
+            emp_a = client_a.table("employers").insert({
+                "user_id": user_a_id,
+                "name": "Sharma Madam",
+                "name_aliases": ["sharma mam"],
+            }).execute().data[0]
+
+            draft_a = client_a.table("ledger_entries").insert({
+                "user_id": user_a_id,
+                "employer_id": emp_a["id"],
+                "work_date": "2026-11-25",
+                "hours": 4.0,
+                "amount_earned": 1500.0,
+                "status": "draft",
+            }).execute().data[0]
+
+            confirmed_a_draft = client_a.table("ledger_entries").insert({
+                "user_id": user_a_id,
+                "employer_id": emp_a["id"],
+                "work_date": "2026-11-24",
+                "hours": 8.0,
+                "amount_earned": 2000.0,
+                "status": "draft",
+            }).execute().data[0]
+            client_a.table("ledger_entries").update({"status": "confirmed"}).eq(
+                "id", confirmed_a_draft["id"]
+            ).execute()
+
+            # 4. User B creates an employer + 1 confirmed entry (3000)
+            emp_b = client_b.table("employers").insert({
+                "user_id": user_b_id,
+                "name": "Verma Sir",
+            }).execute().data[0]
+
+            entry_b = client_b.table("ledger_entries").insert({
+                "user_id": user_b_id,
+                "employer_id": emp_b["id"],
+                "work_date": "2026-11-25",
+                "hours": 8.0,
+                "amount_earned": 3000.0,
+                "status": "confirmed",
+            }).execute().data[0]
+
+            # 5. Assert User A CANNOT read, update, or delete User B's rows
+            emp_b_res = client_a.table("employers").select("*").eq("id", emp_b["id"]).execute()
+            assert emp_b_res.data == []
+            entry_b_res = (
+                client_a.table("ledger_entries").select("*").eq("id", entry_b["id"]).execute()
+            )
+            assert entry_b_res.data == []
+
+            upd = client_a.table("ledger_entries").update(
+                {"amount_earned": 1.0}
+            ).eq("id", entry_b["id"]).execute()
+            assert upd.data == []
+
+            dlt = client_a.table("ledger_entries").delete().eq("id", entry_b["id"]).execute()
+            assert dlt.data == []
+
+            # Confirm User B's row is still untouched with original amount
+            b_check = client_b.table("ledger_entries").select("*").eq("id", entry_b["id"]).execute()
+            assert len(b_check.data) == 1
+            assert float(b_check.data[0]["amount_earned"]) == 3000.0
+
+            # 6. Assert draft entries are excluded from confirmed_entries and compute_dues
+            confirmed_view = client_a.table("confirmed_entries").select("*").execute().data
+            confirmed_ids = {row["id"] for row in confirmed_view}
+            assert confirmed_a_draft["id"] in confirmed_ids
+            assert draft_a["id"] not in confirmed_ids
+
+            dues_res = client_a.rpc("compute_dues", {"p_user_id": user_a_id}).execute().data
+            assert len(dues_res) == 1
+            assert float(dues_res[0]["total_earned"]) == 2000.0
+            assert float(dues_res[0]["total_pending"]) == 2000.0
+            assert int(dues_res[0]["entry_count"]) == 1
+
+        finally:
+            # 7. Clean up ephemeral test data and auth users via admin client
+            for uid in (user_a_id, user_b_id):
+                if uid:
+                    try:
+                        for tbl in ("payments", "ledger_entries", "employers", "profiles"):
+                            col = "id" if tbl == "profiles" else "user_id"
+                            admin.table(tbl).delete().eq(col, uid).execute()
+                        admin.auth.admin.delete_user(uid)
+                    except Exception:
+                        pass

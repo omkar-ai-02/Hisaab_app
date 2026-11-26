@@ -1,7 +1,5 @@
-// ⚠️ FLAGGED FOR NATIVE SPEAKER REVIEW — AI-generated Hindi strings
-// Please verify all strings with a native Hindi speaker before production use.
-
 {
+  "_review_notice": "FLAGGED FOR NATIVE SPEAKER REVIEW — AI-generated Hindi strings. Verify with a native speaker before production.",
   "app_name": "हिसाब",
   "tagline": "आवाज़ से मज़दूरी का हिसाब",
   "login": {
@@ -9,6 +7,13 @@
     "subtitle": "अपनी मज़दूरी का हिसाब रखें",
     "google_btn": "Google से लॉगिन करें",
     "email_btn": "ईमेल से लॉगिन करें",
+    "signup_btn": "नया खाता बनाएं",
+    "email_placeholder": "ईमेल पता",
+    "password_placeholder": "पासवर्ड (कम से कम 6 अक्षर)",
+    "or": "या",
+    "switch_signup": "नए उपयोगकर्ता? खाता बनाएं",
+    "switch_signin": "पहले से खाता है? लॉगिन करें",
+    "check_email": "कृपया अपना ईमेल जांचें और लिंक पर क्लिक करें।",
     "consent_note": "जारी रखने पर आप हमारी गोपनीयता नीति से सहमत हैं"
   },
   "consent": {

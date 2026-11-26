@@ -95,7 +95,7 @@ class TestAPIConfig:
     def test_api_starts_without_database_url_or_elevenlabs(
         self, tmp_path: Path, clean_api_env: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """(c) & (d) API starts cleanly with DATABASE_URL & ELEVENLABS_API_KEY unset and serves /health."""
+        """(c) & (d) API starts with optional vars unset and serves /health & /docs."""
         monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
         monkeypatch.setenv("SUPABASE_ANON_KEY", "anon_test_1234567890")
         monkeypatch.setenv("SUPABASE_SERVICE_KEY", "service_test_1234567890")
@@ -108,6 +108,7 @@ class TestAPIConfig:
         assert cfg.elevenlabs_api_key is None
 
         from fastapi.testclient import TestClient
+
         from app.main import app
 
         with TestClient(app) as client:
