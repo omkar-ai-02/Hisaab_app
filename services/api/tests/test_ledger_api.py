@@ -240,47 +240,6 @@ class TestTokenService:
         assert meta["supabase_jwt"] == fake_jwt
 
 
-# ── Number normaliser (re-run here for CI coverage) ───────────────────────
-
-class TestNumberNormaliser:
-    @pytest.mark.parametrize("text,expected", [
-        ("dhai hazaar", 2500.0),
-        ("paanch sau", 500.0),
-        ("ek lakh", 100_000.0),
-        ("teen hazaar", 3000.0),
-        ("bees hazaar", 20_000.0),
-        ("1500", 1500.0),
-        ("15,000", 15_000.0),
-    ])
-    def test_normalise_number_words(self, text, expected):
-        from services.agent.agent.nlp.number_normaliser import normalise_number_words
-        result = normalise_number_words(text)
-        assert result == pytest.approx(expected, rel=1e-3), f"{text!r} → {result}"
-
-
-# ── Fuzzy match (re-run here for CI coverage) ─────────────────────────────
-
-class TestFuzzyMatch:
-    CANDIDATES = [
-        {"id": "u1", "name": "Sharma Madam", "name_aliases": ["sharma mam", "sharma ji"]},
-        {"id": "u2", "name": "Verma Sir",    "name_aliases": ["verma sahab"]},
-    ]
-
-    @pytest.mark.parametrize("spoken,expected_id", [
-        ("sharma madam",  "u1"),
-        ("sharma mam",    "u1"),
-        ("verma sahab",   "u2"),
-    ])
-    def test_matches(self, spoken, expected_id):
-        try:
-            from services.agent.agent.nlp.fuzzy_match import resolve_employer
-        except ImportError:
-            pytest.skip("rapidfuzz not installed")
-        result = resolve_employer(spoken, self.CANDIDATES)
-        assert result is not None
-        assert result.employer_id == expected_id
-
-
 # ── HTTP endpoint integration tests (FastAPI + mocked Supabase) ──────────
 
 class TestHTTPEndpoints:

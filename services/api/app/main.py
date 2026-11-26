@@ -11,9 +11,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from app.config import get_settings
-from app.routers import auth, employers, ledger, reminders, documents, schemes
+from app.middleware.rate_limit import limiter
+from app.routers import auth, documents, employers, ledger, reminders, schemes
 
 settings = get_settings()
 
@@ -26,7 +30,12 @@ logger = logging.getLogger("hisaab.api")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info('"Hisaab API starting up"')
+    logger.info(
+        '"Hisaab API starting up (supabase=%s, docs=%s, database_url_set=%s)"',
+        settings.supabase_url,
+        settings.enable_docs,
+        bool(settings.database_url),
+    )
     yield
     logger.info('"Hisaab API shutting down"')
 
@@ -36,9 +45,14 @@ app = FastAPI(
     description="Voice-first wage ledger API for India's informal workers",
     version="0.1.0",
     lifespan=lifespan,
-    docs_url="/docs" if settings.log_level == "DEBUG" else None,
+    docs_url="/docs" if settings.enable_docs else None,
     redoc_url=None,
 )
+
+# ── Rate limiting ────────────────────────────────────────────────────────────
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 # ── CORS ─────────────────────────────────────────────────────────────────────
 app.add_middleware(
@@ -49,7 +63,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ── Request timing middleware ─────────────────────────────────────────────────
+
+# ── Request timing middleware ────────────────────────────────────────────────
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start = time.perf_counter()
@@ -58,18 +73,21 @@ async def add_process_time_header(request: Request, call_next):
     response.headers["X-Process-Time-Ms"] = f"{duration_ms:.1f}"
     return response
 
+
 # ── Routers ──────────────────────────────────────────────────────────────────
-app.include_router(auth.router,       prefix="/api/auth",      tags=["auth"])
-app.include_router(ledger.router,     prefix="/api/ledger",    tags=["ledger"])
-app.include_router(employers.router,  prefix="/api/employers", tags=["employers"])
-app.include_router(reminders.router,  prefix="/api/reminders", tags=["reminders"])
-app.include_router(documents.router,  prefix="/api/documents", tags=["documents"])
-app.include_router(schemes.router,    prefix="/api/schemes",   tags=["schemes"])
+app.include_router(auth.router,      prefix="/api/auth",      tags=["auth"])
+app.include_router(ledger.router,    prefix="/api/ledger",    tags=["ledger"])
+app.include_router(employers.router, prefix="/api/employers", tags=["employers"])
+app.include_router(reminders.router, prefix="/api/reminders", tags=["reminders"])
+app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
+app.include_router(schemes.router,   prefix="/api/schemes",   tags=["schemes"])
+
 
 # ── Health check ─────────────────────────────────────────────────────────────
 @app.get("/health", tags=["meta"])
 async def health():
     return {"status": "ok", "service": "hisaab-api"}
+
 
 # ── Global error handler ─────────────────────────────────────────────────────
 @app.exception_handler(Exception)

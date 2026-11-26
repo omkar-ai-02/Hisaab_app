@@ -32,11 +32,5 @@ services:
         sync: false
       - key: LIVEKIT_API_SECRET
         sync: false
-      - key: SECRET_KEY
-        sync: false
-      - key: DATABASE_URL
-        sync: false
       - key: CORS_ORIGINS
-        sync: false
-      - key: ELEVENLABS_API_KEY
         sync: false
