@@ -1,0 +1,25 @@
+name: Deploy Agent to LiveKit Cloud
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/agent/**"
+      - "packages/shared/**"
+      - "livekit.toml"
+
+jobs:
+  deploy:
+    name: Deploy LiveKit Agent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy agent to LiveKit Cloud
+        uses: livekit/deploy-action@v1
+        with:
+          api-key: ${{ secrets.LIVEKIT_API_KEY }}
+          api-secret: ${{ secrets.LIVEKIT_API_SECRET }}
+          livekit-url: ${{ secrets.LIVEKIT_URL }}
+          working-directory: services/agent
+          config-file: livekit.toml

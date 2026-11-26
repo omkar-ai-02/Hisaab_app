@@ -1,0 +1,90 @@
+[
+  {
+    "state": "Maharashtra",
+    "sector": "Domestic Worker",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "source_url": "https://labour.maharashtra.gov.in/",
+    "verified": false,
+    "note": "FILL IN from latest Maharashtra Domestic Workers Minimum Wage notification. Check: https://labour.maharashtra.gov.in/en/minimum-wages"
+  },
+  {
+    "state": "Maharashtra",
+    "sector": "Construction (BOCW)",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "source_url": "https://bocw.maharashtra.gov.in/",
+    "verified": false,
+    "note": "FILL IN from Maharashtra Building & Other Construction Workers Board notification"
+  },
+  {
+    "state": "Delhi",
+    "sector": "Domestic Worker",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "source_url": "https://labour.delhi.gov.in/",
+    "verified": false,
+    "note": "FILL IN from Delhi minimum wage schedule (Schedule II). Check: https://labour.delhi.gov.in/content/minimum-wages"
+  },
+  {
+    "state": "Delhi",
+    "sector": "Street Vendor",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "source_url": "https://labour.delhi.gov.in/",
+    "verified": false,
+    "note": "FILL IN — Street Vendors covered under Delhi minimum wage Schedule I"
+  },
+  {
+    "state": "Uttar Pradesh",
+    "sector": "Domestic Worker",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "source_url": "https://uplabour.gov.in/",
+    "verified": false,
+    "note": "FILL IN from UP minimum wage notification (Shram Vibhag, UP)"
+  },
+  {
+    "state": "Karnataka",
+    "sector": "Domestic Worker",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "source_url": "https://labour.karnataka.gov.in/",
+    "verified": false,
+    "note": "FILL IN from Karnataka minimum wage notification. Check: https://labour.karnataka.gov.in/english/minimum-wages"
+  },
+  {
+    "state": "Gujarat",
+    "sector": "Domestic Worker",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "source_url": "https://labour.gujarat.gov.in/",
+    "verified": false,
+    "note": "FILL IN from Gujarat minimum wage schedule. Check: https://labour.gujarat.gov.in/minimum-wages.htm"
+  },
+  {
+    "state": "Gujarat",
+    "sector": "Construction (BOCW)",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "source_url": "https://bocwwb.gujarat.gov.in/",
+    "verified": false,
+    "note": "FILL IN from Gujarat BOCW Board notification"
+  }
+]

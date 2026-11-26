@@ -1,0 +1,34 @@
+# ════════════════════════════════════════════════════════════════════════════
+# Hisaab — Render Combined Config (API + Agent as one service)
+# Alternative to LiveKit Cloud agent deploy — useful for local/staging testing.
+# Includes a cron keep-warm ping to prevent Render free-tier sleep.
+# ════════════════════════════════════════════════════════════════════════════
+
+services:
+  - type: web
+    name: hisaab-combined
+    runtime: docker
+    dockerfilePath: services/api/Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: API_PORT
+        value: "8000"
+      - key: RUN_AGENT_INLINE
+        value: "true"             # API service also spawns agent subprocess
+      # ... (same secrets as render.yaml)
+
+  # Keep-warm cron (fires every 14 min to prevent Render free-tier sleep)
+  - type: cron
+    name: hisaab-keepwarm
+    runtime: docker
+    dockerfilePath: services/api/Dockerfile
+    dockerContext: .
+    schedule: "*/14 * * * *"
+    command: >
+      curl -sf https://hisaab-combined.onrender.com/health || true
+    envVars:
+      - key: API_PORT
+        value: "8000"

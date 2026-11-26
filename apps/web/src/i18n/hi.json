@@ -1,0 +1,75 @@
+// ⚠️ FLAGGED FOR NATIVE SPEAKER REVIEW — AI-generated Hindi strings
+// Please verify all strings with a native Hindi speaker before production use.
+
+{
+  "app_name": "हिसाब",
+  "tagline": "आवाज़ से मज़दूरी का हिसाब",
+  "login": {
+    "title": "हिसाब में आपका स्वागत है",
+    "subtitle": "अपनी मज़दूरी का हिसाब रखें",
+    "google_btn": "Google से लॉगिन करें",
+    "email_btn": "ईमेल से लॉगिन करें",
+    "consent_note": "जारी रखने पर आप हमारी गोपनीयता नीति से सहमत हैं"
+  },
+  "consent": {
+    "title": "आपकी जानकारी सुरक्षित है",
+    "points": [
+      "आपका डेटा सिर्फ आप देख सकते हैं",
+      "हम आपकी आवाज़ रिकॉर्ड करते हैं — सिर्फ हिसाब के लिए",
+      "आप कभी भी अपना डेटा डिलीट कर सकते हैं"
+    ],
+    "agree_btn": "समझ गया, आगे बढ़ें"
+  },
+  "home": {
+    "greeting": "नमस्ते!",
+    "ready": "तैयार हो रहे हैं…",
+    "mic_hint": "बोलें — अपना काम और पैसा बताएं",
+    "mic_btn_start": "बोलना शुरू करें",
+    "mic_btn_stop": "रुकें",
+    "listening": "सुन रहे हैं…"
+  },
+  "ledger": {
+    "title": "हिसाब",
+    "dues": "बाकी है",
+    "paid": "मिल गया",
+    "earned": "कमाई",
+    "no_entries": "अभी कोई काम दर्ज नहीं है"
+  },
+  "confirm": {
+    "title": "क्या यह सही है?",
+    "employer": "मालिक",
+    "date": "तारीख",
+    "hours": "घंटे",
+    "earned": "कमाई",
+    "paid": "मिला",
+    "pending": "बाकी",
+    "yes_btn": "हाँ, सही है",
+    "no_btn": "नहीं, बदलना है"
+  },
+  "reminder": {
+    "title": "याददिहानी",
+    "share_whatsapp": "WhatsApp पर भेजें",
+    "copy": "कॉपी करें"
+  },
+  "schemes": {
+    "title": "सरकारी योजनाएँ",
+    "subtitle": "देखें आप किस योजना के हकदार हैं",
+    "disclaimer": "यह जानकारी सरकारी स्रोतों से है। किसी भी योजना के लिए कृपया संबंधित सरकारी कार्यालय से पुष्टि करें।"
+  },
+  "notice": {
+    "title": "शिकायत पत्र",
+    "disclaimer": "यह एक नमूना पत्र है — कानूनी सलाह नहीं है। किसी वकील या श्रम कार्यालय से संपर्क करें।",
+    "download": "PDF डाउनलोड करें"
+  },
+  "settings": {
+    "title": "सेटिंग्स",
+    "language": "भाषा",
+    "delete_account": "डेटा डिलीट करें",
+    "logout": "लॉगआउट"
+  },
+  "errors": {
+    "voice_unavailable": "आवाज़ की सेवा उपलब्ध नहीं है। कृपया टाइप करें।",
+    "budget_exceeded": "आज का voice limit पूरा हो गया। कल फिर आएं।",
+    "generic": "कुछ गलत हो गया। दोबारा कोशिश करें।"
+  }
+}

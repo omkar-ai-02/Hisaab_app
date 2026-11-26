@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Python lint + type-check ──────────────────────────────────────────────
+  lint-python:
+    name: Lint Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install ruff + mypy
+        run: pip install ruff mypy
+      - name: Ruff lint
+        run: ruff check services/ packages/ tests/ kb/
+      - name: Ruff format check
+        run: ruff format --check services/ packages/ tests/ kb/
+
+  # ── API tests ─────────────────────────────────────────────────────────────
+  test-api:
+    name: FastAPI Tests
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      SECRET_KEY: test-secret-key-not-for-production
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      LIVEKIT_URL: wss://test.livekit.cloud
+      LIVEKIT_API_KEY: test_key
+      LIVEKIT_API_SECRET: test_secret
+      CORS_ORIGINS: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install API deps
+        run: |
+          pip install -r services/api/requirements.txt
+          pip install pytest pytest-asyncio httpx
+      - name: Run API tests
+        run: cd services/api && pytest tests/ -v --tb=short
+
+  # ── Agent unit tests ──────────────────────────────────────────────────────
+  test-agent:
+    name: Agent Unit Tests
+    runs-on: ubuntu-latest
+    env:
+      OPENROUTER_API_KEY: test_key
+      SARVAM_API_KEY: test_key
+      ELEVENLABS_API_KEY: test_key
+      LIVEKIT_URL: wss://test.livekit.cloud
+      LIVEKIT_API_KEY: test_key
+      LIVEKIT_API_SECRET: test_secret
+      SUPABASE_URL: https://test.supabase.co
+      SUPABASE_ANON_KEY: test_key
+      EMBEDDING_BACKEND: local
+      SARVAM_LLM_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install agent deps
+        run: |
+          pip install -r services/agent/requirements.txt
+          pip install pytest pytest-asyncio
+      - name: Run agent tests
+        run: cd services/agent && pytest tests/ -v --tb=short -k "not integration"
+
+  # ── Frontend build ────────────────────────────────────────────────────────
+  build-web:
+    name: Build PWA
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        env:
+          VITE_SUPABASE_URL: https://test.supabase.co
+          VITE_SUPABASE_ANON_KEY: test_anon_key
+          VITE_LIVEKIT_URL: wss://test.livekit.cloud
+          VITE_API_URL: http://localhost:8000
+        run: pnpm build
+
+  # ── Docker image builds ───────────────────────────────────────────────────
+  build-docker:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f services/api/Dockerfile . -t hisaab-api:ci
+      - name: Build Agent image
+        run: docker build -f services/agent/Dockerfile . -t hisaab-agent:ci

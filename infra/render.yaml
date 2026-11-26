@@ -1,0 +1,42 @@
+# ════════════════════════════════════════════════════════════════════════════
+# Hisaab — Render Deploy Config (FastAPI only)
+# Deploy: connect GitHub repo in Render dashboard; point to this file.
+# ════════════════════════════════════════════════════════════════════════════
+
+services:
+  - type: web
+    name: hisaab-api
+    runtime: docker
+    dockerfilePath: services/api/Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore     # closest free-tier region to ap-south-1 Supabase
+    healthCheckPath: /health
+    envVars:
+      - key: API_PORT
+        value: "8000"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: ENABLE_LATENCY_DASHBOARD
+        value: "true"
+      # Secrets — set in Render dashboard (not here)
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false

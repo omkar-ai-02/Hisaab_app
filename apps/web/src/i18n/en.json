@@ -1,0 +1,72 @@
+{
+  "app_name": "Hisaab",
+  "tagline": "Voice wage ledger for workers",
+  "login": {
+    "title": "Welcome to Hisaab",
+    "subtitle": "Track your wages with your voice",
+    "google_btn": "Login with Google",
+    "email_btn": "Login with Email",
+    "consent_note": "By continuing you agree to our privacy policy"
+  },
+  "consent": {
+    "title": "Your data is private",
+    "points": [
+      "Only you can see your data",
+      "We record your voice — only for wage tracking",
+      "You can delete all your data at any time"
+    ],
+    "agree_btn": "Got it, let's go"
+  },
+  "home": {
+    "greeting": "Hello!",
+    "ready": "Getting ready…",
+    "mic_hint": "Speak — tell us your work and wages",
+    "mic_btn_start": "Start speaking",
+    "mic_btn_stop": "Stop",
+    "listening": "Listening…"
+  },
+  "ledger": {
+    "title": "Ledger",
+    "dues": "Pending",
+    "paid": "Paid",
+    "earned": "Earned",
+    "no_entries": "No entries yet"
+  },
+  "confirm": {
+    "title": "Is this correct?",
+    "employer": "Employer",
+    "date": "Date",
+    "hours": "Hours",
+    "earned": "Earned",
+    "paid": "Received",
+    "pending": "Pending",
+    "yes_btn": "Yes, correct",
+    "no_btn": "No, change it"
+  },
+  "reminder": {
+    "title": "Reminder",
+    "share_whatsapp": "Send on WhatsApp",
+    "copy": "Copy"
+  },
+  "schemes": {
+    "title": "Government Schemes",
+    "subtitle": "Check which schemes you qualify for",
+    "disclaimer": "This information is from official government sources. Please confirm with the relevant government office."
+  },
+  "notice": {
+    "title": "Dispute Notice",
+    "disclaimer": "This is a template notice — not legal advice. Please consult a lawyer or your local labour office.",
+    "download": "Download PDF"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "delete_account": "Delete my data",
+    "logout": "Logout"
+  },
+  "errors": {
+    "voice_unavailable": "Voice service unavailable. Please type instead.",
+    "budget_exceeded": "Daily voice limit reached. Please try again tomorrow.",
+    "generic": "Something went wrong. Please try again."
+  }
+}

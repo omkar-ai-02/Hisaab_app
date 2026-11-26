@@ -1,0 +1,57 @@
+version: "3.9"
+
+# ════════════════════════════════════════════════════════════════════════════
+# Hisaab — Local Development Docker Compose
+# Services: api (FastAPI), agent (LiveKit worker)
+# The agent connects to LiveKit Cloud in dev mode.
+# Supabase is remote (ap-south-1); no local PG needed for MVP.
+# ════════════════════════════════════════════════════════════════════════════
+
+services:
+  # ── FastAPI REST service ─────────────────────────────────────────────────
+  api:
+    build:
+      context: services/api
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - API_PORT=8000
+    volumes:
+      - ./services/api:/app              # hot-reload in dev
+      - ./packages/shared:/app/packages/shared
+      - ./fonts:/app/fonts               # Noto Devanagari for PDF
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  # ── LiveKit Agent worker ─────────────────────────────────────────────────
+  agent:
+    build:
+      context: services/agent
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./services/agent:/app            # hot-reload in dev
+      - ./packages/shared:/app/packages/shared
+      - ./kb:/app/kb                     # KB for RAG
+      # Note: ONNX model cache is preserved across restarts
+      - fastembed_cache:/root/.cache/fastembed
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    # Agent connects to LiveKit Cloud (not local), so no extra port binding needed
+
+volumes:
+  fastembed_cache:
+    driver: local

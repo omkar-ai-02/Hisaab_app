@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Devanagari text rendering */
+.devanagari {
+  font-family: 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+
+/* Large tap targets for low-literacy users */
+.tap-target {
+  min-height: 56px;
+  min-width: 56px;
+}
+
+/* Mic button pulse animation */
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 0, 0.4); }
+  50%       { box-shadow: 0 0 0 20px rgba(255, 107, 0, 0); }
+}
+.mic-active { animation: mic-pulse 1.5s ease-in-out infinite; }

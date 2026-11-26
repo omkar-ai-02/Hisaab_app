@@ -1,0 +1,22 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Fire every 5 days — Supabase pauses free projects after 7 days inactivity
+    - cron: "0 6 */5 * *"
+  workflow_dispatch:   # allow manual trigger
+
+jobs:
+  keepalive:
+    name: Ping Supabase to prevent free-tier pause
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        run: |
+          curl -sf \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/profiles?select=count&limit=1" \
+            -o /dev/null \
+            && echo "Supabase pinged OK" \
+            || echo "Ping failed (project may be starting up)"

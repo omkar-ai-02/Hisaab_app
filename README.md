@@ -1,0 +1,204 @@
+# Hisaab (हिसाब)
+
+> **Voice-first wage ledger and rights assistant for India's informal workers.**
+> Built for domestic helpers, construction labourers, drivers, and street vendors.
+
+[![CI](https://github.com/YOUR_USERNAME/hisaab/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_USERNAME/hisaab/actions/workflows/ci.yml)
+
+---
+
+## The Problem
+
+450 million informal workers in India are paid in cash with no records.
+Wage theft is rampant and goes unproven — *"I worked 22 days, they paid for 15."*
+Most workers can't comfortably read or type. **Speaking is the only practical interface.**
+
+## Solution
+
+Hisaab lets workers log wages, query dues, and generate dispute notices entirely by voice —
+in Hindi, Marathi, or Hinglish. No smartphone literacy required.
+
+**Impact metric:** % of logged dues recovered within 30 days (tracked in Phase 7 eval).
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph Vercel["Vercel (PWA)"]
+        UI["React + Tailwind\nMobile-first PWA"]
+    end
+    subgraph LiveKit["LiveKit Cloud"]
+        ROOM["WebRTC Room"]
+        AGENT["Agent Worker\n(lk agent deploy)"]
+    end
+    subgraph Render["Render (FastAPI)"]
+        API["REST API\nToken minting"]
+    end
+    subgraph Supabase["Supabase ap-south-1"]
+        PG["Postgres + pgvector\nRLS on all tables"]
+        AUTH["Auth\nGoogle OAuth"]
+    end
+    UI -->|WebRTC| ROOM
+    ROOM <-->|Agent SDK| AGENT
+    AGENT -->|user JWT from metadata| PG
+    UI -->|REST| API
+    API -->|service key| PG
+    UI -->|login| API
+    API -->|mint LK token + embed JWT| UI
+    AUTH --> UI
+```
+
+---
+
+## Demo
+
+> 🎬 *Demo GIF coming in Phase 6*
+
+---
+
+## Setup (< 10 minutes)
+
+### Prerequisites
+- Python 3.11, Node.js 20, pnpm 9, Docker
+- Accounts: Supabase (free), LiveKit Cloud (free), OpenRouter (free), Sarvam AI, ElevenLabs (free)
+
+### 1. Clone & install
+```bash
+git clone https://github.com/YOUR_USERNAME/hisaab.git
+cd hisaab
+cp .env.example .env
+# Fill in your keys in .env
+```
+
+### 2. Apply Supabase migrations
+```bash
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+make push-db
+```
+
+### 3. Run locally
+```bash
+make dev        # starts api + agent via docker-compose
+make dev-web    # in a separate terminal: Vite at :3000
+```
+
+### 4. Set LiveKit agent secrets
+```bash
+lk agent secret set SARVAM_API_KEY "sk_..."
+lk agent secret set OPENROUTER_API_KEY "sk-or-v1-..."
+lk agent secret set ELEVENLABS_API_KEY "sk_..."
+lk agent secret set SUPABASE_URL "https://..."
+lk agent secret set SUPABASE_ANON_KEY "..."
+```
+
+### 5. Test
+```bash
+make test       # API + agent tests
+make test-unit  # number parser + fuzzy match only
+```
+
+---
+
+## Environment Variables
+
+| Variable | Where | Description |
+|---|---|---|
+| `SARVAM_API_KEY` | Agent (lk secret) | Sarvam STT/TTS |
+| `OPENROUTER_API_KEY` | Agent | LLM access |
+| `OPENROUTER_FAST_MODEL` | Agent | Extraction model (default: gemini-3.5-flash-lite) |
+| `OPENROUTER_QUALITY_MODEL` | Agent | Draft/notice model (default: gemini-3.5-flash) |
+| `OPENROUTER_FALLBACK_MODEL` | Agent | Fallback LLM (default: deepseek-v4.1-flash) |
+| `ELEVENLABS_API_KEY` | Agent | STT/TTS fallback |
+| `LIVEKIT_URL` | All | wss://... |
+| `LIVEKIT_API_KEY` | Render + Agent | LiveKit API key |
+| `LIVEKIT_API_SECRET` | Render + Agent | LiveKit secret |
+| `SUPABASE_URL` | Render + Agent | Project URL |
+| `SUPABASE_ANON_KEY` | Vercel + Render + Agent | Public anon key |
+| `SUPABASE_SERVICE_KEY` | **Render only** | Admin key — never the agent |
+| `DATABASE_URL` | Render | Postgres direct URL |
+| `SECRET_KEY` | Render | FastAPI JWT signing |
+| `VITE_SUPABASE_URL` | Vercel | Public Supabase URL |
+| `VITE_SUPABASE_ANON_KEY` | Vercel | Public anon key |
+| `VITE_LIVEKIT_URL` | Vercel | LiveKit URL |
+| `VITE_API_URL` | Vercel | FastAPI URL |
+| `PHONE_OTP_ENABLED` | Render | default `false` (needs DLT) |
+| `EMBEDDING_BACKEND` | Agent | `local` / `local-e5` / `hosted` |
+| `DAILY_VOICE_MINUTES_CAP` | Agent | Per-user cap (default: 30) |
+
+---
+
+## Deployment
+
+### Frontend → Vercel
+```bash
+# Connect GitHub repo in Vercel dashboard
+# Set VITE_* env vars in Vercel project settings
+# vercel.json is pre-configured
+```
+
+### Backend → Render
+```bash
+# Connect GitHub repo in Render dashboard
+# Point to infra/render.yaml
+# Set secrets in Render dashboard (not render.yaml)
+```
+
+### Agent → LiveKit Cloud
+```bash
+# Automated via GitHub Actions on push to main
+# See .github/workflows/deploy-agent.yml
+# Manual: lk agent deploy --config livekit.toml
+```
+
+---
+
+## Cost Breakdown (all free tier)
+
+| Service | Free Tier | Usage |
+|---|---|---|
+| Supabase | 500MB DB, 50K MAU | Schema + pgvector |
+| LiveKit Cloud | 1,000 session-min/mo | Voice sessions |
+| OpenRouter | Various free models | LLM calls |
+| Render | 512MB, sleeps after 15min | FastAPI |
+| Vercel | Unlimited static | PWA |
+| ElevenLabs | 10K chars/mo | TTS fallback |
+| Sarvam AI | Check dashboard | STT/TTS |
+| **Total** | **\$0/mo** | **MVP** |
+
+---
+
+## Evaluation Results
+
+> Phase 7 — coming soon.
+
+| Model | Extraction Accuracy | Amount Accuracy | P50 Latency | P95 Latency |
+|---|---|---|---|---|
+| gemini-3.5-flash-lite | TBD | TBD | TBD | TBD |
+| gemini-3.5-flash | TBD | TBD | TBD | TBD |
+| deepseek-v4.1-flash | TBD | TBD | TBD | TBD |
+| sarvam-30b | TBD | TBD | TBD | TBD |
+
+---
+
+## Known Limitations
+
+- Voice requires a network connection (no offline mode in MVP)
+- Phone-OTP disabled pending DLT registration
+- Minimum wage data is incomplete; all rates need official verification
+- Hindi/Marathi UI strings need native speaker review
+- LiveKit Cloud free tier: 1,000 session-minutes/month total
+
+---
+
+## Roadmap
+
+- [ ] WhatsApp voice note ingestion (Phase 8)
+- [ ] LiveKit SIP integration for feature phone / IVR access
+- [ ] Offline mode (Service Worker + local queue)
+- [ ] Gujarati, Tamil, Telugu language support
+- [ ] Government scheme application tracking
+- [ ] Employer wage history (read-only sharing link)
+- [ ] Re-enable phone-OTP after DLT registration

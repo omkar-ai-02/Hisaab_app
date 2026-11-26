@@ -1,0 +1,5 @@
+{"id":"u001","language":"hi","text":"Aaj Sharma madam ke yahan 4 ghante kaam kiya, 500 rupaye mile","expected":{"employer":"Sharma Madam","hours":4.0,"amount_earned":500.0,"amount_paid":500.0,"amount_pending":0.0}}
+{"id":"u002","language":"hi","text":"Aaj Sharma madam ke yahan 4 ghante kaam kiya, abhi tak 2000 baaki hai","expected":{"employer":"Sharma Madam","hours":4.0,"amount_earned":2000.0,"amount_paid":0.0,"amount_pending":2000.0}}
+{"id":"u003","language":"hinglish","text":"Verma sir ne aaj 1500 diye, baaki 500 abhi bhi pending hai","expected":{"employer":"Verma Sir","amount_paid":1500.0,"amount_pending":500.0}}
+{"id":"u004","language":"hi","text":"Kal 8 ghante kaam kiya, dhai hazaar milne chahiye","expected":{"hours":8.0,"amount_earned":2500.0}}
+{"id":"u005","language":"mr","text":"Aaj Sharma bainchi kade 6 taas kaam kele, 600 rupaye ghetle","expected":{"employer":"Sharma","hours":6.0,"amount_earned":600.0,"amount_paid":600.0}}
