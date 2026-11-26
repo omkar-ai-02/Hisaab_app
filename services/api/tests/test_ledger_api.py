@@ -9,8 +9,8 @@ Run: cd services/api && pytest tests/ -v
 
 from __future__ import annotations
 
-import os
 import sys
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -32,6 +32,7 @@ def api_client():
     """Create a test client for the FastAPI app."""
     try:
         import httpx
+
         from app.main import app
         return httpx.AsyncClient(app=app, base_url="http://test")
     except Exception as e:
@@ -64,8 +65,9 @@ class TestHealth:
 
 class TestSchemas:
     def test_ledger_entry_create(self):
-        from packages.shared.schemas import LedgerEntryCreate
         import uuid
+
+        from packages.shared.schemas import LedgerEntryCreate
         entry = LedgerEntryCreate(
             employer_id=uuid.uuid4(),
             work_date="2026-11-25",
@@ -76,8 +78,9 @@ class TestSchemas:
         assert entry.hours == 8.0
 
     def test_dues_result(self):
-        from packages.shared.schemas import DuesResult
         import uuid
+
+        from packages.shared.schemas import DuesResult
         dues = DuesResult(
             employer_id=uuid.uuid4(),
             employer_name="Sharma Madam",
@@ -112,8 +115,9 @@ class TestSchemas:
         assert mw.daily_rate_inr is None  # not filled yet
 
     def test_budget_status(self):
-        from packages.shared.schemas import BudgetStatus
         import uuid
+
+        from packages.shared.schemas import BudgetStatus
         b = BudgetStatus(
             user_id=uuid.uuid4(),
             minutes_used_today=10.0,
@@ -227,7 +231,7 @@ class TestTokenService:
 
         assert isinstance(token, str)
         assert len(token) > 50
-        assert room_name == f"hisaab-{user_id}"
+        assert room_name.startswith(f"hisaab-{user_id[:8]}-")
 
         # Decode the JWT payload (no verification — just check structure)
         import base64
@@ -237,7 +241,8 @@ class TestTokenService:
         payload = json.loads(base64.urlsafe_b64decode(padded))
         meta = json.loads(payload.get("metadata", "{}"))
         assert meta["user_id"] == user_id
-        assert meta["supabase_jwt"] == fake_jwt
+        assert meta["supabase_access_token"] == fake_jwt
+        assert payload["roomConfig"]["agents"][0]["agentName"] == "hisaab"
 
 
 # ── HTTP endpoint integration tests (FastAPI + mocked Supabase) ──────────
@@ -245,6 +250,7 @@ class TestTokenService:
 class TestHTTPEndpoints:
     def test_health_endpoint(self):
         from fastapi.testclient import TestClient
+
         from app.main import app
 
         with TestClient(app) as client:
@@ -254,6 +260,7 @@ class TestHTTPEndpoints:
 
     def test_ledger_requires_auth(self):
         from fastapi.testclient import TestClient
+
         from app.main import app
 
         with TestClient(app) as client:
@@ -262,10 +269,12 @@ class TestHTTPEndpoints:
 
     def test_ledger_crud_and_token_mint_with_override(self):
         import uuid
-        from datetime import datetime, timezone
+        from datetime import datetime
         from types import SimpleNamespace
         from unittest.mock import MagicMock
+
         from fastapi.testclient import TestClient
+
         from app.main import app
         from app.routers.auth import verify_supabase_jwt
         from app.routers.ledger import get_user_supabase
@@ -273,7 +282,7 @@ class TestHTTPEndpoints:
         user_id = str(uuid.uuid4())
         emp_id = str(uuid.uuid4())
         entry_id = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
 
         mock_client = MagicMock()
         draft_row = {
@@ -344,7 +353,7 @@ class TestHTTPEndpoints:
                 # 4. Mint LiveKit token with embedded Supabase JWT
                 r4 = client.post("/api/auth/livekit-token", json={})
                 assert r4.status_code == 200
-                assert r4.json()["room_name"] == f"hisaab-{user_id}"
+                assert r4.json()["room_name"].startswith(f"hisaab-{user_id[:8]}-")
                 assert len(r4.json()["token"]) > 50
         finally:
             app.dependency_overrides.clear()

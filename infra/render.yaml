@@ -19,6 +19,8 @@ services:
         value: INFO
       - key: ENABLE_LATENCY_DASHBOARD
         value: "true"
+      - key: ENABLE_DOCS
+        value: "false"
       # Secrets — set in Render dashboard (not here)
       - key: SUPABASE_URL
         sync: false

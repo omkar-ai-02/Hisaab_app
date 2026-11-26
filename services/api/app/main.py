@@ -75,18 +75,25 @@ async def add_process_time_header(request: Request, call_next):
 
 
 # ── Routers ──────────────────────────────────────────────────────────────────
-app.include_router(auth.router,      prefix="/api/auth",      tags=["auth"])
-app.include_router(ledger.router,    prefix="/api/ledger",    tags=["ledger"])
+app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(ledger.router, prefix="/api/ledger", tags=["ledger"])
 app.include_router(employers.router, prefix="/api/employers", tags=["employers"])
 app.include_router(reminders.router, prefix="/api/reminders", tags=["reminders"])
 app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
-app.include_router(schemes.router,   prefix="/api/schemes",   tags=["schemes"])
+app.include_router(schemes.router, prefix="/api/schemes", tags=["schemes"])
 
 
 # ── Health check ─────────────────────────────────────────────────────────────
 @app.get("/health", tags=["meta"])
 async def health():
     return {"status": "ok", "service": "hisaab-api"}
+
+
+# ── Wake endpoint (pre-warms Render free dyno from frontend on app load) ─────
+@app.get("/api/wake", tags=["meta"])
+async def wake():
+    """Lightweight endpoint called by the frontend on app load to warm the dyno."""
+    return {"status": "ok"}
 
 
 # ── Global error handler ─────────────────────────────────────────────────────

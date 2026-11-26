@@ -4,21 +4,18 @@ Auth router — Google OAuth + Email login; verifies Supabase JWT via JWKS; mint
 
 from __future__ import annotations
 
-import json
 import logging
-import time
-from datetime import timedelta
 from functools import lru_cache
 from types import SimpleNamespace
 
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException
 from jwt import PyJWKClient
-from livekit.api import AccessToken, VideoGrants
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from supabase import Client, create_client
 
 from app.config import get_settings
+from app.services.token_service import mint_livekit_token as _mint_token
 
 logger = logging.getLogger("hisaab.api.auth")
 router = APIRouter()
@@ -88,6 +85,7 @@ def verify_supabase_jwt(authorization: str = Header(...)) -> dict:
 
 class LiveKitTokenRequest(BaseModel):
     room_name: str | None = None
+    language: str = Field(default="hi", pattern="^(hi|mr|en|hinglish)$")
 
 
 class LiveKitTokenResponse(BaseModel):
@@ -102,37 +100,20 @@ async def mint_livekit_token(
     auth_data: dict = Depends(verify_supabase_jwt),
 ):
     """
-    Mint a LiveKit token that embeds the user's Supabase JWT in participant metadata.
+    Mint a LiveKit token that embeds the user's Supabase JWT in participant metadata
+    and configures explicit agent dispatch (`agent_name="hisaab"`).
     The agent reads this JWT and builds a user-scoped Supabase client (RLS-enforced).
     The service key is NEVER sent to the agent.
     """
     user = auth_data["user"]
     supabase_jwt = auth_data["jwt"]
-    user_id = str(user.id)
 
-    room_name = body.room_name or f"hisaab-{user_id}"
-
-    metadata = json.dumps({
-        "supabase_jwt": supabase_jwt,
-        "user_id": user_id,
-        "issued_at": int(time.time()),
-    })
-
-    token = (
-        AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
-        .with_identity(user_id)
-        .with_name(user.email or user_id)
-        .with_metadata(metadata)
-        .with_grants(
-            VideoGrants(
-                room_join=True,
-                room=room_name,
-                can_publish=True,
-                can_subscribe=True,
-            )
-        )
-        .with_ttl(timedelta(hours=4))
-        .to_jwt()
+    token, room_name = _mint_token(
+        user_id=str(user.id),
+        user_email=user.email,
+        supabase_jwt=supabase_jwt,
+        room_name=body.room_name,
+        language=body.language,
     )
 
     return LiveKitTokenResponse(
@@ -148,8 +129,14 @@ async def delete_account(auth_data: dict = Depends(verify_supabase_jwt)):
     user = auth_data["user"]
     supabase = get_supabase_admin()
     user_id = str(user.id)
-    for table in ["conversations", "documents", "reminders", "payments",
-                  "ledger_entries", "employers"]:
+    for table in [
+        "conversations",
+        "documents",
+        "reminders",
+        "payments",
+        "ledger_entries",
+        "employers",
+    ]:
         supabase.table(table).delete().eq("user_id", user_id).execute()
     supabase.table("profiles").delete().eq("id", user_id).execute()
     supabase.auth.admin.delete_user(user_id)
