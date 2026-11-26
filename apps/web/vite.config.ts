@@ -1,8 +1,11 @@
+import path from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // Read VITE_* from repo root .env in local dev (Vercel injects env vars directly)
+  envDir: path.resolve(__dirname, '../..'),
   plugins: [
     react(),
     VitePWA({
