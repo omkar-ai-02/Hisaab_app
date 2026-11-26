@@ -2,20 +2,25 @@
 Auth router — Google OAuth + Email login; verifies Supabase JWT via JWKS; mints LiveKit tokens.
 """
 
-from __future__ import annotations
-
 import logging
 from functools import lru_cache
 from types import SimpleNamespace
 
 import jwt
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from jwt import PyJWKClient
 from pydantic import BaseModel, Field
 from supabase import Client, create_client
 
 from app.config import get_settings
-from app.services.token_service import mint_livekit_token as _mint_token
+from app.middleware.rate_limit import limiter, user_or_ip_key
+from app.services.token_service import (
+    check_active_session_and_capacity,
+    check_daily_voice_budget,
+)
+from app.services.token_service import (
+    mint_livekit_token as _mint_token,
+)
 
 logger = logging.getLogger("hisaab.api.auth")
 router = APIRouter()
@@ -95,21 +100,28 @@ class LiveKitTokenResponse(BaseModel):
 
 
 @router.post("/livekit-token", response_model=LiveKitTokenResponse)
+@limiter.limit(settings.livekit_token_rate_limit, key_func=user_or_ip_key)
 async def mint_livekit_token(
-    body: LiveKitTokenRequest,
+    request: Request,
+    body: LiveKitTokenRequest = Body(default_factory=LiveKitTokenRequest),
     auth_data: dict = Depends(verify_supabase_jwt),
 ):
     """
-    Mint a LiveKit token that embeds the user's Supabase JWT in participant metadata
-    and configures explicit agent dispatch (`agent_name="hisaab"`).
-    The agent reads this JWT and builds a user-scoped Supabase client (RLS-enforced).
+    Mint a short-lived (15 min) LiveKit token that embeds the user's Supabase JWT
+    in participant metadata and configures explicit agent dispatch (`agent_name="hisaab"`).
+    Verifies remaining daily voice minutes, no duplicate active session, and
+    global concurrent-session capacity before minting.
     The service key is NEVER sent to the agent.
     """
     user = auth_data["user"]
     supabase_jwt = auth_data["jwt"]
+    user_id = str(user.id)
+
+    await check_daily_voice_budget(user_id, supabase_jwt)
+    await check_active_session_and_capacity(user_id)
 
     token, room_name = _mint_token(
-        user_id=str(user.id),
+        user_id=user_id,
         user_email=user.email,
         supabase_jwt=supabase_jwt,
         room_name=body.room_name,

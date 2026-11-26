@@ -13,25 +13,58 @@ DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789"
 # Word → value maps (Hindi + Marathi shared)
 WORD_VALUES: dict[str, float] = {
     # Units
-    "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5,
-    "chhe": 6, "saat": 7, "aath": 8, "nau": 9,
+    "ek": 1,
+    "do": 2,
+    "teen": 3,
+    "char": 4,
+    "paanch": 5,
+    "chhe": 6,
+    "saat": 7,
+    "aath": 8,
+    "nau": 9,
     # Teens
-    "das": 10, "gyarah": 11, "barah": 12, "terah": 13, "chaudah": 14,
-    "pandrah": 15, "solah": 16, "satrah": 17, "atharah": 18, "unnees": 19,
+    "das": 10,
+    "gyarah": 11,
+    "barah": 12,
+    "terah": 13,
+    "chaudah": 14,
+    "pandrah": 15,
+    "solah": 16,
+    "satrah": 17,
+    "atharah": 18,
+    "unnees": 19,
     # Tens
-    "bees": 20, "tees": 30, "chaalees": 40, "pachaas": 50,
-    "saath": 60, "sattar": 70, "assi": 80, "nabbe": 90,
+    "bees": 20,
+    "tees": 30,
+    "chaalees": 40,
+    "pachaas": 50,
+    "saath": 60,
+    "sattar": 70,
+    "assi": 80,
+    "nabbe": 90,
     # Hundreds / thousands
-    "sau": 100, "hazaar": 1_000, "lakh": 100_000, "crore": 10_000_000,
+    "sau": 100,
+    "hazaar": 1_000,
+    "lakh": 100_000,
+    "crore": 10_000_000,
     # Special forms
-    "dhai": 2.5,         # ढाई = 2.5
-    "dedh": 1.5,         # डेढ़ = 1.5
-    "aadha": 0.5,        # आधा = 0.5
-    "paune": -0.25,      # पौने (prefix: 3 paune = 2.75)
-    "sawa": 0.25,        # सवा  (prefix: sawa teen = 3.25)
+    "dhai": 2.5,  # ढाई = 2.5
+    "dedh": 1.5,  # डेढ़ = 1.5
+    "aadha": 0.5,  # आधा = 0.5
+    "paune": -0.25,  # पौने (prefix: 3 paune = 2.75)
+    "sawa": 0.25,  # सवा  (prefix: sawa teen = 3.25)
     # Marathi variants
-    "tin": 3, "char": 4, "pach": 5, "saha": 6, "sat": 7, "aath": 8, "nav": 9,
-    "daha": 10, "shambhar": 100, "hajar": 1_000, "lakh": 100_000,
+    "tin": 3,
+    "char": 4,
+    "pach": 5,
+    "saha": 6,
+    "sat": 7,
+    "aath": 8,
+    "nav": 9,
+    "daha": 10,
+    "shambhar": 100,
+    "hajar": 1_000,
+    "lakh": 100_000,
 }
 
 MULTIPLIERS = {"hazaar", "hajar", "lakh", "crore", "sau", "shambhar"}
@@ -102,7 +135,7 @@ def extract_amounts(text: str) -> list[float]:
     # Pattern 2: bare numbers (e.g., "2500 baaki hai")
     for m in re.finditer(r"\b([\d,]+)\b", text):
         val = float(m.group(1).replace(",", ""))
-        if val >= 10:   # ignore single digits (likely hours or days)
+        if val >= 10:  # ignore single digits (likely hours or days)
             results.append(val)
 
     # Pattern 3: number words
@@ -110,7 +143,7 @@ def extract_amounts(text: str) -> list[float]:
     tokens = text.split()
     for size in range(4, 0, -1):
         for i in range(len(tokens) - size + 1):
-            phrase = " ".join(tokens[i:i + size])
+            phrase = " ".join(tokens[i : i + size])
             val = normalise_number_words(phrase)
             if val and val >= 10:
                 results.append(val)

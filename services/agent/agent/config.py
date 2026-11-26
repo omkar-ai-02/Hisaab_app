@@ -7,8 +7,10 @@ NEVER reads or requires SUPABASE_SERVICE_KEY.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,6 +33,40 @@ def _candidate_env_paths() -> list[Path]:
 
 
 ENV_SEARCH_PATHS: list[Path] = _candidate_env_paths()
+
+
+@dataclass(frozen=True)
+class PricingMetadata:
+    """
+    Documented provider rates for per-session cost estimation.
+    Sarvam rates source: https://www.sarvam.ai/api-pricing (checked 2026-11-26)
+    OpenRouter rates source: https://openrouter.ai/api/v1/models (checked 2026-11-26)
+    """
+
+    source_sarvam: str = "https://www.sarvam.ai/api-pricing (2026-11-26)"
+    source_openrouter: str = "https://openrouter.ai/api/v1/models (2026-11-26)"
+    usd_inr_rate: float = 85.0
+    # Sarvam STT: ₹30 / hour (streaming + REST) -> ₹0.008333 / sec
+    sarvam_stt_inr_per_hour: float = 30.0
+    # Sarvam TTS: Bulbul v3 = ₹3.00 / 1,000 chars; Bulbul v4-flash = ₹2.00 / 1,000 chars
+    sarvam_tts_v3_inr_per_1k_chars: float = 3.00
+    sarvam_tts_v4_flash_inr_per_1k_chars: float = 2.00
+    # ElevenLabs fallback TTS estimate (~$0.18 / 1,000 chars Starter/Creator baseline)
+    elevenlabs_tts_usd_per_1k_chars: float = 0.18
+
+
+# (input_usd_per_1m_tokens, output_usd_per_1m_tokens) — verified 2026-11-26 via OpenRouter /models
+LLM_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
+    "google/gemini-3.5-flash-lite": (0.30, 2.50),
+    "google/gemini-3.5-flash": (1.50, 9.00),
+    "deepseek/deepseek-v4.1-flash": (0.0507, 0.2028),
+    "deepseek/deepseek-chat": (0.2574, 1.0287),
+    # Sarvam LLM placeholder estimate (~$0.30/$1.00 per 1M equiv until official token sheet)
+    "sarvam-105b": (0.30, 1.00),
+    "sarvam-105b-conversations": (0.30, 1.00),
+}
+
+PRICING = PricingMetadata()
 
 
 class AgentSettingsError(RuntimeError):
@@ -56,7 +92,23 @@ class AgentSettings(BaseSettings):
     # ── Sarvam (STT + TTS + optional LLM) ───────────────────────────────
     sarvam_api_key: str = Field(..., alias="SARVAM_API_KEY")
     sarvam_llm_enabled: bool = Field(False, alias="SARVAM_LLM_ENABLED")
-    sarvam_llm_model: str = Field("sarvam-30b", alias="SARVAM_LLM_MODEL")
+    sarvam_llm_model: str = Field("sarvam-105b-conversations", alias="SARVAM_LLM_MODEL")
+
+    # Endpointing strategy benchmarked in docs/decisions.md: "sarvam_vad" | "silero_dynamic"
+    stt_endpointing_mode: Literal["sarvam_vad", "silero_dynamic"] = Field(
+        "sarvam_vad", alias="STT_ENDPOINTING_MODE"
+    )
+    sarvam_stt_model: str = Field("saaras:v4", alias="SARVAM_STT_MODEL")
+    sarvam_stt_mode: str = Field("codemix", alias="SARVAM_STT_MODE")
+
+    # Per-language Sarvam TTS model & speaker config (lowest-TTFA codec: linear16)
+    sarvam_tts_codec: str = Field("linear16", alias="SARVAM_TTS_CODEC")
+    sarvam_tts_model_hi: str = Field("bulbul:v3", alias="SARVAM_TTS_MODEL_HI")
+    sarvam_tts_speaker_hi: str = Field("pooja", alias="SARVAM_TTS_SPEAKER_HI")
+    sarvam_tts_model_mr: str = Field("bulbul:v4-flash", alias="SARVAM_TTS_MODEL_MR")
+    sarvam_tts_speaker_mr: str = Field("ishita_mr_conversational", alias="SARVAM_TTS_SPEAKER_MR")
+    sarvam_tts_model_en: str = Field("bulbul:v3", alias="SARVAM_TTS_MODEL_EN")
+    sarvam_tts_speaker_en: str = Field("pooja", alias="SARVAM_TTS_SPEAKER_EN")
 
     # ── OpenRouter ───────────────────────────────────────────────────────
     openrouter_api_key: str = Field(..., alias="OPENROUTER_API_KEY")
@@ -69,18 +121,24 @@ class AgentSettings(BaseSettings):
     openrouter_fallback_model: str = Field(
         "deepseek/deepseek-v4.1-flash", alias="OPENROUTER_FALLBACK_MODEL"
     )
+    openrouter_reasoning_effort: str = Field("minimal", alias="OPENROUTER_REASONING_EFFORT")
 
     # ── ElevenLabs (optional STT/TTS fallback) ──────────────────────────
     elevenlabs_api_key: str | None = Field(None, alias="ELEVENLABS_API_KEY")
+    elevenlabs_tts_voice_id: str = Field("hpp4J3VqNfWAUOO0d1Us", alias="ELEVENLABS_TTS_VOICE_ID")
 
     # ── Embedding ────────────────────────────────────────────────────────
     embedding_backend: str = Field("local", alias="EMBEDDING_BACKEND")
 
-    # ── Budget ───────────────────────────────────────────────────────────
+    # ── Budget & Session Guard ───────────────────────────────────────────
     daily_voice_minutes_cap: float = Field(30.0, alias="DAILY_VOICE_MINUTES_CAP")
     global_concurrent_sessions: int = Field(4, alias="GLOBAL_CONCURRENT_SESSIONS")
+    idle_timeout_initial_sec: float = Field(30.0, alias="IDLE_TIMEOUT_INITIAL_SEC")
+    idle_timeout_after_speech_sec: float = Field(60.0, alias="IDLE_TIMEOUT_AFTER_SPEECH_SEC")
+    max_session_length_sec: float = Field(900.0, alias="MAX_SESSION_LENGTH_SEC")
 
-    # ── Feature flags ────────────────────────────────────────────────────
+    # ── Privacy / Observability ──────────────────────────────────────────
+    transcript_consent_default: bool = Field(False, alias="TRANSCRIPT_CONSENT_DEFAULT")
     dues_notice_threshold_inr: float = Field(500.0, alias="DUES_NOTICE_THRESHOLD_INR")
     dues_age_days_threshold: int = Field(30, alias="DUES_AGE_DAYS_THRESHOLD")
     enable_latency_dashboard: bool = Field(True, alias="ENABLE_LATENCY_DASHBOARD")
@@ -99,18 +157,13 @@ def _format_validation_error(
         loc = err.get("loc", ())
         field_name = str(loc[0]) if loc else "UNKNOWN"
         field_info = AgentSettings.model_fields.get(field_name)
-        env_name = (
-            field_info.alias
-            if field_info and field_info.alias
-            else field_name.upper()
-        )
+        env_name = field_info.alias if field_info and field_info.alias else field_name.upper()
         err_type = err.get("type", "invalid")
         reason = "missing" if err_type == "missing" else err.get("msg", "invalid")
         missing_lines.append(f"  - {env_name} ({reason})")
 
     searched_lines = [
-        f"  - {p} ({'found' if p.is_file() else 'not found'})"
-        for p in searched_paths
+        f"  - {p} ({'found' if p.is_file() else 'not found'})" for p in searched_paths
     ]
     return (
         "Hisaab Agent configuration error — missing or invalid environment variables:\n"

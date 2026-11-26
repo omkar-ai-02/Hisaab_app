@@ -45,15 +45,17 @@ class TestAgentConfig:
         monkeypatch.setenv("SUPABASE_SERVICE_KEY", "should_be_ignored")
         env_file = tmp_path / ".env.agent"
         env_file.write_text(
-            "\n".join([
-                "LIVEKIT_URL=wss://example.livekit.cloud",
-                "LIVEKIT_API_KEY=lk_key",
-                "LIVEKIT_API_SECRET=lk_secret",
-                "SUPABASE_URL=https://example.supabase.co",
-                "SUPABASE_ANON_KEY=anon_key",
-                "SARVAM_API_KEY=sarvam_key",
-                "OPENROUTER_API_KEY=or_key",
-            ]),
+            "\n".join(
+                [
+                    "LIVEKIT_URL=wss://example.livekit.cloud",
+                    "LIVEKIT_API_KEY=lk_key",
+                    "LIVEKIT_API_SECRET=lk_secret",
+                    "SUPABASE_URL=https://example.supabase.co",
+                    "SUPABASE_ANON_KEY=anon_key",
+                    "SARVAM_API_KEY=sarvam_key",
+                    "OPENROUTER_API_KEY=or_key",
+                ]
+            ),
             encoding="utf-8",
         )
 

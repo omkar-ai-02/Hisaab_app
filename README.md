@@ -89,7 +89,17 @@ cd services\agent
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+
+# Run agent locally:
+# - console mode (headset/mic + speakers, skips Supabase DB/RPC, logs metrics to stdout):
+python -m agent.worker console
+# - dev mode (connects to LiveKit Cloud, requires real JWT metadata from API):
+python -m agent.worker dev
+# - start mode (production worker, agent_name="hisaab"):
+python -m agent.worker start
 ```
+
+> **Note on `cli.run_app` deprecation warning:** `livekit-agents==1.9.0` prints a `DeprecationWarning` for `cli.run_app(...)` because LiveKit's new entrypoint (`python -m livekit.agents console`) delegates the TUI to the Go `lk` CLI (`--connect-addr`). On Windows without the `lk` binary installed, `python -m agent.worker console|dev|start` via `cli.run_app` with `agent_name="hisaab"` is the working standalone entrypoint.
 
 > **Troubleshooting (Windows PowerShell):**
 > - **Wrong interpreter / `ModuleNotFoundError`:** Never run bare `uvicorn` — it can pick up a global Python install outside your `.venv`. Always run `python -m uvicorn app.main:app --reload --port 8000` after activating `.\.venv\Scripts\Activate.ps1` (verify with `python -c "import sys; print(sys.executable)"`).

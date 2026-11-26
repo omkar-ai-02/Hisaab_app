@@ -64,8 +64,11 @@
 - **Endpointing (`RealtimeEndpointing`):** `'vad'` (default, server-side VAD) or `'manual'` (caller-driven turn boundaries).
 - **VAD tuning:** `vad_sot_threshold`, `vad_min_speech_ms`, `vad_min_silence_ms`, `vad_prefix_padding_ms`.
 - **Encoding & sample rate:** `encoding: str = "linear16"`, `sample_rate: int = 16000`.
-- **Marathi STT:** `'mr-IN'` is present in `SAARAS_V3_LANGUAGES` and both `MODEL_CONFIGS['saaras:v3']` and `MODEL_CONFIGS['saaras:v4']`.
-  > ⚠️ **Flagged assumption:** Real audio transcription accuracy for `'mr-IN'` and `'hi-IN'` + `mode="codemix"` has **not** been tested against the live Sarvam API yet — verify in Gate 1.
+- **Marathi STT (Verified via live probe `scripts/probes/probe_sarvam.py`, 2026-11-26):**
+  Both `saaras:v3` and `saaras:v4` transcribe `'mr-IN'`, `'hi-IN'`, and Hinglish (`'hi-IN'` + `mode="codemix"`) cleanly:
+  - `saaras:v3` REST `transcribe`: `hi` `319.2ms`, `mr` `634.4ms`, `hinglish` `247.3ms`.
+  - `saaras:v4` REST `codemix`: `hi` `352.6ms`, `mr` `277.2ms`, `hinglish` `719.6ms` — preserves English entity names (`Sharma Madam`, `₹2000`) inside Devanagari transcripts.
+  - `saaras:v4` WebSocket `STTRealtime` (`endpointing="vad"`): `hi` `598.6ms` (`codemix`), `mr` `660.7ms` (`codemix`), `hinglish` `549.1ms` (`codemix`).
 
 ---
 
@@ -74,7 +77,11 @@
 - **Models (`SarvamTTSModels`):** `'bulbul:v3'` (default), `'bulbul:v4-flash'`.
 - **Languages (`SarvamTTSLanguages`, 23 Indian/English BCP-47 codes):**
   Includes both `'hi-IN'` and `'mr-IN'` (plus `'en-IN'`, `'gu-IN'`, `'bn-IN'`, `'ta-IN'`, `'te-IN'`, `'kn-IN'`, `'ml-IN'`, `'pa-IN'`, `'od-IN'`, etc.).
-- **Sample rate & audio:** `speech_sample_rate: int = 22050` default, `num_channels: int = 1`, `output_audio_codec: str = "mp3"`, `output_audio_bitrate: str = "128k"`.
+- **Sample rate & codec (Verified via live probe):** `speech_sample_rate: int = 22050` default, `num_channels: int = 1`.
+  - Streaming TTFA measured on `bulbul:v3` (`hi-IN`, `pooja`): `mp3` = **`844.6ms`**, `wav` = **`244.6ms`**, `linear16` = **`248.4ms`**.
+  - Streaming TTFA measured on `bulbul:v4-flash` (`mr-IN`, `linear16`): `ishita_mr_conversational` = **`246.5ms`**, `nilesh_mr_conversation` = **`230.8ms`**.
+  - **Chosen default codec:** `linear16` (~600ms faster first audio than `mp3`).
+  - **Chosen per-language voices:** `hi`/`en` = `bulbul:v3` + `pooja`; `mr` = `bulbul:v4-flash` + `ishita_mr_conversational`.
 - **Speakers (`MODEL_SPEAKER_COMPATIBILITY`):**
   - `bulbul:v3`: 30 short-name speakers:
     - Female: `ritu`, `pooja`, `simran`, `kavya`, `ishita`, `shreya`, `priya`, `neha`, `roopa`, `amelia`, `sophia`, `suhani`, `rupali`, `tanya`, `shruti`, `kavitha`
@@ -92,9 +99,10 @@
 - Extends `livekit.plugins.openai.llm.LLM`.
 - Docstring-supported models: `'sarvam-105b'` (default, `/v2`), `'sarvam-105b-conversations'` (`/v1`), `'gemma4'` (`/v2`), `'glm5.2'` (`/v2`).
   - `sarvam-105b` reasons before every answer unless `reasoning_effort="none"` (the plugin defaults to `"none"` on `/v2` to avoid seconds of TTFT latency).
-  - Note: `sarvam-30b` is **not** listed in the `livekit-plugins-sarvam==1.9.0` docstring (may still be passable as a string if Sarvam's `/v1` endpoint serves it, or via OpenRouter).
-  - Additional param: `wiki_grounding: bool`.
-  > ⚠️ **Flagged assumption:** Whether `sarvam-30b` is accepted by Sarvam's API with `livekit-plugins-sarvam==1.9.0` (which resolves `/v1` vs `/v2` from model name) has not been tested live.
+- **Live probe result (2026-11-26):**
+  - `sarvam-30b`: **HTTP 400** (`Model 'sarvam-30b' has been deprecated. Please use one of the available models instead: sarvam-105b, sarvam-105b-conversations.`)
+  - `sarvam-105b` (`/v2`, `reasoning_effort="none"`): **HTTP 200**, `321ms`.
+  - `sarvam-105b-conversations` (`/v1`): **HTTP 200**, `126ms` — set as default `SARVAM_LLM_MODEL`.
 
 ---
 
@@ -115,6 +123,10 @@
   - **Important:** `VideoGrants.agent` is a `bool` flag (marks worker tokens), **not** the dispatch field; explicit room-creation dispatch lives in `AccessToken.with_room_config(...)` (`roomConfig.agents` JWT claim).
   - Note from LiveKit docs: token-embedded `roomConfig` only triggers dispatch when the room is **newly created** — hence unique per-session room names `hisaab-<user_short_id>-<unix_ts>`.
 - **Minimum `livekit-api` version:** `>= 1.2.2` (per `livekit-agents==1.9.0` requirement `livekit-api<2,>=1.2.2`; `0.7.1` lacked `RoomAgentDispatch`). Both `services/api` and `services/agent` are aligned on **`livekit-api==1.2.3`**.
+- **Token TTL & pre-mint guards (Gate 1 hardening):**
+  - Token TTL reduced to **15 minutes** (only needs to cover initial room join; subsequent Supabase JWT refreshes travel via participant attributes).
+  - Pre-mint checks return localized error codes: `DAILY_LIMIT` (429), `ALREADY_ACTIVE` (409), `RATE_LIMITED` (429 via `slowapi` per-user bucket), `SERVICE_BUSY` (503 when `LiveKitAPI.room.list_rooms` reports concurrent capacity reached or LiveKit rejects capacity).
+  - **Client WebRTC timeout guidance:** If LiveKit Cloud accepts the token but queues/rejects the WebRTC worker dispatch at capacity, the browser client (`usePrewarm` / `useVoice` in Gate 2) must enforce a **20-second** "agent ready" timeout and surface `SERVICE_BUSY` ("All voice lines busy — tap to retry") instead of spinning indefinitely.
 - **Verified JWT payload (`livekit-api==1.2.3`):**
   ```json
   {
@@ -143,10 +155,10 @@
   `AgentSession` accepts `turn_handling={"turn_detection": ..., "endpointing": ...}` (or `turn_detection`, `min_endpointing_delay`, `max_endpointing_delay`) and `vad=silero.VAD.load(...)`.
 - **LiveKit Turn Detector (`livekit-plugins-turn-detector`, not installed by default):**
   Per LiveKit docs, `MultilingualModel` supports **14 languages including Hindi (`hi`)**, but **does NOT support Marathi (`mr`)** (falls back to VAD/endpointing).
-- **Recommended path for Hisaab (Hindi + Marathi + Hinglish):**
-  1. When using `sarvam.STTRealtime` / `sarvam.STT`: Sarvam supports `endpointing="vad"` (server-side turn boundaries) or `turn_detection="stt"` (per Sarvam docs, pass `vad=None` or coordinate carefully with `silero.VAD` to avoid double-endpointing).
-  2. When using `silero.VAD` + `DynamicEndpointing` (LiveKit's built-in audio-energy/timing endpointing): language-agnostic, works identically for Hindi, Marathi, and Hinglish without an extra turn-detector model download.
-  > ⚠️ **Flagged assumption:** Whether `turn_detection="stt"` (Sarvam server-side VAD alone) vs `silero.VAD` + `STT.stream()` gives lower false-interruptions and better end-of-turn latency on Hindi/Marathi/Hinglish has not been measured yet — benchmark in Gate 1 (`console` & `dev`).
+- **Measured Gate 1 Benchmark (`scripts/probes/bench_endpointing.py`, 650ms mid-sentence pause + 1500ms trailing silence):**
+  - **(1) Sarvam `STTRealtime(endpointing="vad")` (`turn_detection="stt"`):** **0 premature splits** across all 3 utterances (`hi` `1559.5ms`, `mr` `1572.7ms`, `hinglish` `1793.9ms` from end-of-speech including the 1500ms tail).
+  - **(2) Silero VAD (`min_silence_duration=0.75`) + `STT.stream()`:** **3/3 premature splits** on the 650ms mid-sentence pause (`1066–1192ms` trigger), duplicating/splitting words (`"4 4"`, `"4 तारीख. आज"`).
+  - **Winner:** `sarvam_vad` default (`turn_detection="stt"`), with Silero VAD loaded in `prewarm` for fast local barge-in. Configurable via `STT_ENDPOINTING_MODE=sarvam_vad|silero_dynamic`.
 
 ---
 
@@ -171,5 +183,11 @@ Total per-turn voice latency formula:
 - `livekit.plugins.openai.LLM` accepts **both**:
   1. `reasoning_effort="minimal"` — verified in `llm.LLM.chat()` source: `if is_given(self._opts.reasoning_effort): extra["reasoning_effort"] = self._opts.reasoning_effort`.
   2. `extra_body={"reasoning": {"effort": "minimal"}}` — OpenRouter's native unified reasoning schema (`"max" | "xhigh" | "high" | "medium" | "low" | "minimal" | "none"`).
-- **Gemini 3.5 Flash Lite (`google/gemini-3.5-flash-lite`) via OpenRouter:**
-  > ⚠️ **Flagged assumption (cannot verify offline without a live API call):** OpenRouter documents unified `extra_body={"reasoning": {"effort": "minimal"}}` and also OpenAI-style `reasoning_effort` passthrough, and Gemini Flash Lite models support thinking control via OpenRouter, **however** exact HTTP 200 acceptance and latency impact of `reasoning_effort="minimal"` vs `extra_body={"reasoning": {"effort": "minimal"}}` on `google/gemini-3.5-flash-lite` **must be verified with a live OpenRouter call in Gate 1 / Phase 7 eval** (do not ship `reasoning_effort` blindly without testing one live request first).
+- **Live OpenRouter Probe (`scripts/probes/probe_openrouter.py`, 2026-11-26):**
+  - `GET /api/v1/models` confirmed **all 3 target IDs exist** with `tools=True` and `reasoning=True`:
+    - `google/gemini-3.5-flash-lite` (`$0.30/1M` in, `$2.50/1M` out)
+    - `google/gemini-3.5-flash` (`$1.50/1M` in, `$9.00/1M` out)
+    - `deepseek/deepseek-v4.1-flash` (`$0.0507/1M` in, `$0.2028/1M` out)
+  - Note: Legacy `google/gemini-flash-1.5` (present in local `.env`) returned **HTTP 404** (retired).
+  - Chat completion probe on `google/gemini-3.5-flash-lite` across all 3 variants (`reasoning_effort="minimal"`, `extra_body={"reasoning":{"effort":"minimal"}}`, baseline) returned **HTTP 402** (`Insufficient credits. This account never purchased credits`), so live TTFT and `reasoning_tokens` could not yet be measured on OpenRouter.
+  - Because `supported_parameters` lists `"reasoning"` on `google/gemini-3.5-flash-lite`, `voice_pipeline.py` uses OpenRouter's native `extra_body={"reasoning": {"effort": "minimal"}}` (configurable via `OPENROUTER_REASONING_EFFORT`), and also supports `SARVAM_LLM_ENABLED=true` (`sarvam-105b-conversations`, measured `126ms`) as a fallback when OpenRouter credits are zero.

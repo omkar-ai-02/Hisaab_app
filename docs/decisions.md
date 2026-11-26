@@ -167,3 +167,32 @@
 - OpenRouter adds ~20–50ms latency vs direct API (proxied)
 - Model availability can change → pin specific model versions in env vars
 - Rate limits are per-model, not per-account — monitor carefully
+
+---
+
+## 11. Gate 1 Voice Decisions (Measured Benchmarks, 2026-11-26)
+
+### 11a. Endpointing: Sarvam `STTRealtime(endpointing="vad")` vs Silero + `DynamicEndpointing`
+**Benchmark setup:** Real-time paced 16kHz PCM audio for Hindi (`5.10s`), Marathi (`5.39s`), and Hinglish (`4.30s`) with a `650ms` mid-sentence pause spliced in and `1500ms` trailing silence (`scripts/probes/bench_endpointing.py`):
+
+| Utterance | (1) Sarvam `STTRealtime` (`vad`) Splits | (1) EOS → Final | (2) Silero + `STT.stream()` Splits | (2) VAD Trigger After Speech |
+|---|---|---|---|---|
+| Hindi (`hi-IN`) | **0 splits (1 seg)** | 1559.5 ms *(~60ms after 1.5s tail)* | 1 premature split (2 segs, duplicated `"4 4"`) | 1104.7 ms |
+| Marathi (`mr-IN`) | **0 splits (1 seg)** | 1572.7 ms *(~73ms after 1.5s tail)* | 1 premature split (2 segs, garbled `"4 तारीख"`) | 1192.5 ms |
+| Hinglish (`hi-IN`) | **0 splits (1 seg)** | 1793.9 ms *(~294ms after 1.5s tail)* | 1 premature split (2 segs, split mid-clause) | 1066.6 ms |
+
+**Decision:** Default to `STT_ENDPOINTING_MODE=sarvam_vad` (`turn_detection="stt"` on `AgentSession`), while still loading `silero.VAD` in `prewarm` for fast local barge-in interruption detection. Expose `silero_dynamic` via `STT_ENDPOINTING_MODE` env config.
+**Tradeoff:** Sarvam's server-side VAD tolerates natural 650ms thinking pauses in Indian languages cleanly without corrupting transcripts across chunks, at the cost of waiting ~1.5s trailing silence before closing the turn.
+
+### 11b. TTS Streaming Codec: `linear16` vs `mp3` vs `wav`
+**Measured TTFA (`bulbul:v3`, `hi-IN`, speaker `pooja`):**
+- `mp3`: **844.6 ms** TTFA (total `1472.2 ms`)
+- `wav`: **244.6 ms** TTFA (total `1212.9 ms`)
+- `linear16` (raw PCM): **248.4 ms** TTFA (total `1144.1 ms`), Marathi `bulbul:v4-flash` (`ishita_mr_conversational`): **246.5 ms** TTFA (`nilesh_mr_conversation`: **230.8 ms** TTFA)
+
+**Decision:** Use `linear16` as `SARVAM_TTS_CODEC` default (~600ms faster first audio than `mp3` because LiveKit's `AudioEmitter` consumes raw PCM frames immediately without waiting for MP3 frame decoding).
+
+### 11c. OpenRouter / Sarvam LLM Notes
+- `google/gemini-3.5-flash-lite`, `google/gemini-3.5-flash`, and `deepseek/deepseek-v4.1-flash` all exist in OpenRouter `/api/v1/models` with `tools=True` and `reasoning=True`.
+- `sarvam-30b` is deprecated on Sarvam API (`HTTP 400`); default `SARVAM_LLM_MODEL` updated to `sarvam-105b-conversations` (`HTTP 200`, `126 ms` round-trip in live probe).
+- `google/gemini-flash-1.5` is retired on OpenRouter (`HTTP 404`).

@@ -72,10 +72,13 @@ class Settings(BaseSettings):
     # ── Optional provider keys (API itself does not call ElevenLabs/Sarvam/LLM)
     elevenlabs_api_key: str | None = Field(None, alias="ELEVENLABS_API_KEY")
 
-    # ── Feature flags ────────────────────────────────────────────────────
+    # ── Feature flags & Voice Session Guard ──────────────────────────────
     phone_otp_enabled: bool = Field(False, alias="PHONE_OTP_ENABLED")
     dues_notice_threshold_inr: float = Field(500.0, alias="DUES_NOTICE_THRESHOLD_INR")
     dues_age_days_threshold: int = Field(30, alias="DUES_AGE_DAYS_THRESHOLD")
+    daily_voice_minutes_cap: float = Field(30.0, alias="DAILY_VOICE_MINUTES_CAP")
+    global_concurrent_sessions: int = Field(4, alias="GLOBAL_CONCURRENT_SESSIONS")
+    livekit_token_rate_limit: str = Field("5/minute", alias="LIVEKIT_TOKEN_RATE_LIMIT")
 
 
 def _format_validation_error(
@@ -88,18 +91,13 @@ def _format_validation_error(
         loc = err.get("loc", ())
         field_name = str(loc[0]) if loc else "UNKNOWN"
         field_info = Settings.model_fields.get(field_name)
-        env_name = (
-            field_info.alias
-            if field_info and field_info.alias
-            else field_name.upper()
-        )
+        env_name = field_info.alias if field_info and field_info.alias else field_name.upper()
         err_type = err.get("type", "invalid")
         reason = "missing" if err_type == "missing" else err.get("msg", "invalid")
         missing_lines.append(f"  - {env_name} ({reason})")
 
     searched_lines = [
-        f"  - {p} ({'found' if p.is_file() else 'not found'})"
-        for p in searched_paths
+        f"  - {p} ({'found' if p.is_file() else 'not found'})" for p in searched_paths
     ]
     return (
         "Hisaab API configuration error — missing or invalid environment variables:\n"

@@ -1,13 +1,16 @@
 """Unit tests for number_normaliser.py"""
 
+import os
+import sys
+
 import pytest
-import sys, os
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../.."))
 
 from services.agent.agent.nlp.number_normaliser import (
-    normalise_number_words,
     extract_amounts,
     normalise_devanagari,
+    normalise_number_words,
 )
 
 
@@ -20,16 +23,19 @@ class TestDevanagariNormalisation:
 
 
 class TestNumberWords:
-    @pytest.mark.parametrize("text,expected", [
-        ("dhai hazaar", 2500.0),
-        ("paanch sau", 500.0),
-        ("ek lakh", 100_000.0),
-        ("teen hazaar", 3000.0),
-        ("bees hazaar", 20_000.0),
-        ("do lakh paanch hazaar", 205_000.0),
-        ("1500", 1500.0),
-        ("15,000", 15_000.0),
-    ])
+    @pytest.mark.parametrize(
+        "text,expected",
+        [
+            ("dhai hazaar", 2500.0),
+            ("paanch sau", 500.0),
+            ("ek lakh", 100_000.0),
+            ("teen hazaar", 3000.0),
+            ("bees hazaar", 20_000.0),
+            ("do lakh paanch hazaar", 205_000.0),
+            ("1500", 1500.0),
+            ("15,000", 15_000.0),
+        ],
+    )
     def test_normalise(self, text, expected):
         result = normalise_number_words(text)
         assert result == pytest.approx(expected, rel=1e-3), f"{text!r} → {result} ≠ {expected}"

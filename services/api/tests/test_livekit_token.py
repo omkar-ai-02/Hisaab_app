@@ -1,12 +1,18 @@
 """
-Tests for /api/auth/livekit-token endpoint and GET /api/wake.
+Tests for /api/auth/livekit-token endpoint (hardened) and GET /api/wake.
 
 Checks:
 - room_name is unique per call (hisaab-<uid8>-<ts> format)
 - metadata contains supabase_access_token and non-sensitive hints (language, display_name)
   and does NOT contain the legacy 'supabase_jwt' key
 - roomConfig.agents dispatch is set to agentName="hisaab" in the JWT claims
-- TTL is 2 hours (± 60 s)
+- TTL is 15 minutes (900 s ± 60 s)
+- pre-mint guards:
+  - DAILY_LIMIT (429) when remaining daily voice minutes <= 0
+  - daily budget resets across UTC day boundary
+  - ALREADY_ACTIVE (409) when user already has an active LiveKit room
+  - SERVICE_BUSY (503) when LiveKit concurrent session limit reached or LiveKit rejects capacity
+  - RATE_LIMITED (429) via slowapi per-user rate limit
 - missing or bad Authorization header is rejected (422 / 401)
 - GET /api/wake returns 200 {"status": "ok"} without auth
 """
@@ -15,7 +21,9 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import jwt
 import pytest
@@ -33,9 +41,25 @@ def _make_fake_auth(
     }
 
 
+def _mock_profile_supabase(minutes_used: float, reset_at: datetime | None = None):
+    """Build a mock Supabase client returning the given profile voice usage."""
+    client = MagicMock()
+    row = {
+        "daily_voice_minutes_used": minutes_used,
+        "daily_voice_reset_at": reset_at.isoformat() if reset_at else None,
+    }
+    chain = MagicMock()
+    chain.select.return_value = chain
+    chain.eq.return_value = chain
+    chain.maybe_single.return_value = chain
+    chain.execute.return_value = SimpleNamespace(data=row)
+    client.table.return_value = chain
+    return client
+
+
 @pytest.fixture()
 def client(monkeypatch):
-    """TestClient with the FastAPI app and env vars mocked."""
+    """TestClient with FastAPI app, mocked env vars, reset rate limiter, and clean guards."""
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     monkeypatch.setenv("SUPABASE_ANON_KEY", "anon_test_1234567890")
     monkeypatch.setenv("SUPABASE_SERVICE_KEY", "service_test_1234567890")
@@ -44,14 +68,17 @@ def client(monkeypatch):
     monkeypatch.setenv("LIVEKIT_API_SECRET", "lktest_secret_123456789012345678901234")
 
     from app.config import get_settings
+    from app.middleware.rate_limit import limiter
 
     get_settings.cache_clear()
+    limiter.reset()
 
     from app.main import app
 
     with TestClient(app) as c:
         yield c
 
+    limiter.reset()
     get_settings.cache_clear()
 
 
@@ -67,15 +94,39 @@ class TestLiveKitToken:
     _ENDPOINT = "/api/auth/livekit-token"
     _FAKE_USER_ID = "aaaabbbb-cccc-dddd-eeee-ffffffffffff"
 
-    def _post(self, client: TestClient, body: dict | None = None):
-        """POST with mocked verify_supabase_jwt dependency."""
+    def _post(
+        self,
+        client: TestClient,
+        body: dict | None = None,
+        *,
+        minutes_used: float = 0.0,
+        reset_at: datetime | None = None,
+        rooms: list | None = None,
+        list_rooms_exc: Exception | None = None,
+        headers: dict | None = None,
+    ):
+        """POST with mocked verify_supabase_jwt + Supabase profile + LiveKit room list."""
         from app.main import app
         from app.routers.auth import verify_supabase_jwt
 
         auth_data = _make_fake_auth(self._FAKE_USER_ID)
         app.dependency_overrides[verify_supabase_jwt] = lambda: auth_data
+
+        mock_sb = _mock_profile_supabase(minutes_used, reset_at=reset_at)
+        mock_rooms = AsyncMock(
+            side_effect=list_rooms_exc if list_rooms_exc else None,
+            return_value=rooms if rooms is not None else [],
+        )
         try:
-            return client.post(self._ENDPOINT, json=body or {})
+            with (
+                patch("app.services.token_service._get_user_supabase", return_value=mock_sb),
+                patch("app.services.token_service.list_active_livekit_rooms", mock_rooms),
+            ):
+                return client.post(
+                    self._ENDPOINT,
+                    json=body or {},
+                    headers=headers or {"Authorization": "Bearer fake.jwt.for.ratelimit"},
+                )
         finally:
             app.dependency_overrides.clear()
 
@@ -148,13 +199,63 @@ class TestLiveKitToken:
         assert video_grants.get("roomJoin") is True
         assert video_grants.get("room") == resp.json()["room_name"]
 
-    def test_jwt_ttl_is_two_hours(self, client):
-        """Token TTL must be ~2 h (7200 s ± 60 s)."""
+    def test_jwt_ttl_is_fifteen_minutes(self, client):
+        """Token TTL must be ~15 min (900 s ± 60 s)."""
         resp = self._post(client)
         raw_token = resp.json()["token"]
         decoded = jwt.decode(raw_token, options={"verify_signature": False})
         ttl = decoded["exp"] - time.time()
-        assert 7140 <= ttl <= 7260, f"TTL out of range: {ttl:.0f}s (expected ~7200)"
+        assert 840 <= ttl <= 960, f"TTL out of range: {ttl:.0f}s (expected ~900)"
+
+    def test_daily_limit_returns_error_code(self, client):
+        """Exhausted daily voice minutes must return 429 with error_code='DAILY_LIMIT'."""
+        now = datetime.now(UTC)
+        resp = self._post(client, minutes_used=30.0, reset_at=now)
+        assert resp.status_code == 429
+        assert resp.json()["error_code"] == "DAILY_LIMIT"
+
+    def test_daily_limit_resets_next_day(self, client):
+        """Usage from yesterday resets today and allows token minting."""
+        yesterday = datetime.now(UTC) - timedelta(days=1, hours=1)
+        resp = self._post(client, minutes_used=30.0, reset_at=yesterday)
+        assert resp.status_code == 200
+
+    def test_already_active_session_returns_409(self, client):
+        """An existing active LiveKit room for this user returns 409 ALREADY_ACTIVE."""
+        existing = SimpleNamespace(name="hisaab-aaaabbbb-1700000000", num_participants=1)
+        resp = self._post(client, rooms=[existing])
+        assert resp.status_code == 409
+        assert resp.json()["error_code"] == "ALREADY_ACTIVE"
+
+    def test_global_capacity_full_returns_service_busy(self, client):
+        """When global concurrent sessions hit cap, return 503 SERVICE_BUSY."""
+        busy_rooms = [
+            SimpleNamespace(name=f"hisaab-other{i}-1700000000", num_participants=1)
+            for i in range(4)
+        ]
+        resp = self._post(client, rooms=busy_rooms)
+        assert resp.status_code == 503
+        assert resp.json()["error_code"] == "SERVICE_BUSY"
+
+    def test_livekit_capacity_error_maps_to_service_busy(self, client):
+        """If LiveKit Cloud returns concurrent/limit error, surface 503 SERVICE_BUSY."""
+        resp = self._post(
+            client,
+            list_rooms_exc=RuntimeError("429 concurrent session limit exceeded"),
+        )
+        assert resp.status_code == 503
+        assert resp.json()["error_code"] == "SERVICE_BUSY"
+
+    def test_per_user_rate_limit_returns_rate_limited(self, client):
+        """Exceeding 5 token requests/min for a user returns 429 RATE_LIMITED."""
+        user_jwt = jwt.encode({"sub": self._FAKE_USER_ID}, "k", algorithm="HS256")
+        hdrs = {"Authorization": f"Bearer {user_jwt}"}
+        for _ in range(5):
+            r = self._post(client, headers=hdrs)
+            assert r.status_code == 200
+        blocked = self._post(client, headers=hdrs)
+        assert blocked.status_code == 429
+        assert blocked.json()["error_code"] == "RATE_LIMITED"
 
     def test_unauthenticated_returns_422(self, client):
         """POST without Authorization header must be rejected."""

@@ -8,11 +8,11 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from rapidfuzz import fuzz, process
+from rapidfuzz import fuzz
 
 logger = logging.getLogger("hisaab.agent.fuzzy")
 
-MATCH_THRESHOLD = 70   # minimum score (0-100) to accept a match
+MATCH_THRESHOLD = 70  # minimum score (0-100) to accept a match
 
 
 @dataclass
@@ -25,7 +25,7 @@ class EmployerMatch:
 
 def resolve_employer(
     spoken_name: str,
-    candidates: list[dict],   # list of {"id": ..., "name": ..., "name_aliases": [...]}
+    candidates: list[dict],  # list of {"id": ..., "name": ..., "name_aliases": [...]}
     threshold: int = MATCH_THRESHOLD,
 ) -> EmployerMatch | None:
     """
@@ -64,14 +64,18 @@ def resolve_employer(
     if best_score < threshold or best_id is None:
         logger.info(
             "No employer match for '%s' (best=%.1f < threshold=%d)",
-            spoken_name, best_score, threshold,
+            spoken_name,
+            best_score,
+            threshold,
         )
         return None
 
     emp = id_map[best_id]
     logger.info(
         "Employer match: '%s' → '%s' (score=%.1f)",
-        spoken_name, emp["name"], best_score,
+        spoken_name,
+        emp["name"],
+        best_score,
     )
     return EmployerMatch(
         employer_id=best_id,

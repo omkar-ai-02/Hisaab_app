@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "services" / "api"))
 
 # ── Fixtures ──────────────────────────────────────────────────────────────
 
+
 @pytest.fixture(scope="session")
 def anyio_backend():
     return "asyncio"
@@ -34,6 +35,7 @@ def api_client():
         import httpx
 
         from app.main import app
+
         return httpx.AsyncClient(app=app, base_url="http://test")
     except Exception as e:
         pytest.skip(f"FastAPI app not loadable: {e}")
@@ -41,11 +43,13 @@ def api_client():
 
 # ── Health check test (no auth required) ──────────────────────────────────
 
+
 class TestHealth:
     def test_health_imports(self):
         """Verify the FastAPI app module imports without error."""
         try:
             from app.main import app
+
             assert app is not None
         except ImportError as e:
             pytest.skip(f"App imports unavailable: {e}")
@@ -54,6 +58,7 @@ class TestHealth:
         """Verify settings load from environment."""
         try:
             from app.config import get_settings
+
             s = get_settings()
             assert s.supabase_url.startswith("https://")
             assert len(s.supabase_anon_key) > 10
@@ -63,11 +68,13 @@ class TestHealth:
 
 # ── Schema validation tests (pure Python, no network) ─────────────────────
 
+
 class TestSchemas:
     def test_ledger_entry_create(self):
         import uuid
 
         from packages.shared.schemas import LedgerEntryCreate
+
         entry = LedgerEntryCreate(
             employer_id=uuid.uuid4(),
             work_date="2026-11-25",
@@ -81,6 +88,7 @@ class TestSchemas:
         import uuid
 
         from packages.shared.schemas import DuesResult
+
         dues = DuesResult(
             employer_id=uuid.uuid4(),
             employer_name="Sharma Madam",
@@ -93,6 +101,7 @@ class TestSchemas:
 
     def test_propose_entry_input(self):
         from packages.shared.schemas import ProposeEntryInput
+
         entry = ProposeEntryInput(
             employer="Sharma madam",
             work_date="2026-11-25",
@@ -106,6 +115,7 @@ class TestSchemas:
 
     def test_minimum_wage_entry(self):
         from packages.shared.schemas import MinimumWageEntry
+
         mw = MinimumWageEntry(
             state="Maharashtra",
             sector="Domestic Worker",
@@ -118,6 +128,7 @@ class TestSchemas:
         import uuid
 
         from packages.shared.schemas import BudgetStatus
+
         b = BudgetStatus(
             user_id=uuid.uuid4(),
             minutes_used_today=10.0,
@@ -132,11 +143,13 @@ class TestSchemas:
 
 # ── PDF service tests ──────────────────────────────────────────────────────
 
+
 class TestPDFService:
     def test_pdf_import(self):
         """fpdf2 must be importable."""
         try:
             import fpdf
+
             assert fpdf is not None
         except ImportError:
             pytest.skip("fpdf2 not installed")
@@ -210,6 +223,7 @@ class TestPDFService:
 
 # ── Token service tests ────────────────────────────────────────────────────
 
+
 class TestTokenService:
     def test_mint_livekit_token(self):
         """Verify LiveKit token is minted and embeds user metadata."""
@@ -220,6 +234,7 @@ class TestTokenService:
 
         import json
         import uuid
+
         user_id = str(uuid.uuid4())
         fake_jwt = "eyJ.test.jwt"
 
@@ -235,6 +250,7 @@ class TestTokenService:
 
         # Decode the JWT payload (no verification — just check structure)
         import base64
+
         parts = token.split(".")
         assert len(parts) == 3, "Not a valid JWT"
         padded = parts[1] + "=" * (-len(parts[1]) % 4)
@@ -246,6 +262,7 @@ class TestTokenService:
 
 
 # ── HTTP endpoint integration tests (FastAPI + mocked Supabase) ──────────
+
 
 class TestHTTPEndpoints:
     def test_health_endpoint(self):
@@ -271,13 +288,16 @@ class TestHTTPEndpoints:
         import uuid
         from datetime import datetime
         from types import SimpleNamespace
-        from unittest.mock import MagicMock
+        from unittest.mock import MagicMock, patch
 
         from fastapi.testclient import TestClient
 
         from app.main import app
+        from app.middleware.rate_limit import limiter
         from app.routers.auth import verify_supabase_jwt
         from app.routers.ledger import get_user_supabase
+
+        limiter.reset()
 
         user_id = str(uuid.uuid4())
         emp_id = str(uuid.uuid4())
@@ -310,15 +330,19 @@ class TestHTTPEndpoints:
         mock_client.table.return_value.update.return_value = update_chain
 
         rpc_chain = MagicMock()
-        rpc_chain.execute.return_value = SimpleNamespace(data=[{
-            "employer_id": emp_id,
-            "employer_name": "Sharma Madam",
-            "total_earned": 2000.0,
-            "total_paid": 0.0,
-            "total_pending": 2000.0,
-            "oldest_unpaid_date": "2026-11-25",
-            "entry_count": 1,
-        }])
+        rpc_chain.execute.return_value = SimpleNamespace(
+            data=[
+                {
+                    "employer_id": emp_id,
+                    "employer_name": "Sharma Madam",
+                    "total_earned": 2000.0,
+                    "total_paid": 0.0,
+                    "total_pending": 2000.0,
+                    "oldest_unpaid_date": "2026-11-25",
+                    "entry_count": 1,
+                }
+            ]
+        )
         mock_client.rpc.return_value = rpc_chain
 
         app.dependency_overrides[verify_supabase_jwt] = lambda: {
@@ -328,15 +352,25 @@ class TestHTTPEndpoints:
         app.dependency_overrides[get_user_supabase] = lambda: (mock_client, user_id)
 
         try:
-            with TestClient(app) as client:
+            with (
+                patch("app.routers.auth.check_daily_voice_budget", return_value=30.0),
+                patch(
+                    "app.routers.auth.check_active_session_and_capacity",
+                    return_value=None,
+                ),
+                TestClient(app) as client,
+            ):
                 # 1. Create draft entry
-                r1 = client.post("/api/ledger/entries", json={
-                    "employer_id": emp_id,
-                    "work_date": "2026-11-25",
-                    "hours": 4.0,
-                    "amount_earned": 2000.0,
-                    "notes": "Test work",
-                })
+                r1 = client.post(
+                    "/api/ledger/entries",
+                    json={
+                        "employer_id": emp_id,
+                        "work_date": "2026-11-25",
+                        "hours": 4.0,
+                        "amount_earned": 2000.0,
+                        "notes": "Test work",
+                    },
+                )
                 assert r1.status_code == 201
                 assert r1.json()["status"] == "draft"
 

@@ -61,3 +61,8 @@ logs/
 
 # ── PDF output (generated at runtime) ────────────────
 *.pdf
+
+# ── Probe audio & local benchmark artifacts ──────────
+scripts/probes/output/
+*.wav
+*.mp3

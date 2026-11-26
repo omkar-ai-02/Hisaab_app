@@ -14,13 +14,41 @@ DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 
 # Marathi-specific words not common in Hindi
 MARATHI_MARKERS = {
-    "आहे", "नाही", "काय", "कसे", "मला", "तुम्हाला", "हे", "ते", "मी",
-    "aahe", "nahi", "mala", "tumhala", "kay", "kase",
+    "आहे",
+    "नाही",
+    "काय",
+    "कसे",
+    "मला",
+    "तुम्हाला",
+    "हे",
+    "ते",
+    "मी",
+    "aahe",
+    "nahi",
+    "mala",
+    "tumhala",
+    "kay",
+    "kase",
 }
 
 HINDI_MARKERS = {
-    "है", "हैं", "नहीं", "मैं", "आप", "हम", "वो", "यह", "वह",
-    "hai", "hain", "nahi", "main", "aap", "hum", "wo", "yeh",
+    "है",
+    "हैं",
+    "नहीं",
+    "मैं",
+    "आप",
+    "हम",
+    "वो",
+    "यह",
+    "वह",
+    "hai",
+    "hain",
+    "nahi",
+    "main",
+    "aap",
+    "hum",
+    "wo",
+    "yeh",
 }
 
 
