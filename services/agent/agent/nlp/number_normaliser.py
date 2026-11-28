@@ -53,18 +53,15 @@ WORD_VALUES: dict[str, float] = {
     "aadha": 0.5,  # आधा = 0.5
     "paune": -0.25,  # पौने (prefix: 3 paune = 2.75)
     "sawa": 0.25,  # सवा  (prefix: sawa teen = 3.25)
-    # Marathi variants
+    # Marathi variants (distinct spellings only)
     "tin": 3,
-    "char": 4,
     "pach": 5,
     "saha": 6,
     "sat": 7,
-    "aath": 8,
     "nav": 9,
     "daha": 10,
     "shambhar": 100,
     "hajar": 1_000,
-    "lakh": 100_000,
 }
 
 MULTIPLIERS = {"hazaar", "hajar", "lakh", "crore", "sau", "shambhar"}

@@ -46,12 +46,14 @@ pytestmark = pytest.mark.skipif(
 def _create_ephemeral_user(admin: Client, label: str) -> tuple[str, str, str]:
     email = f"rls_{label}_{uuid.uuid4().hex[:12]}@hisaab-test.example"
     password = f"RlsTest!{uuid.uuid4().hex}"
-    res = admin.auth.admin.create_user({
-        "email": email,
-        "password": password,
-        "email_confirm": True,
-        "user_metadata": {"full_name": f"RLS {label.upper()}"},
-    })
+    res = admin.auth.admin.create_user(
+        {
+            "email": email,
+            "password": password,
+            "email_confirm": True,
+            "user_metadata": {"full_name": f"RLS {label.upper()}"},
+        }
+    )
     assert res.user is not None
     return str(res.user.id), email, password
 
@@ -92,47 +94,82 @@ class TestSupabaseRLSIsolation:
             assert client_a.table("profiles").select("*").eq("id", user_b_id).execute().data == []
 
             # 3. User A creates an employer + 1 draft entry (1500) + 1 confirmed entry (2000)
-            emp_a = client_a.table("employers").insert({
-                "user_id": user_a_id,
-                "name": "Sharma Madam",
-                "name_aliases": ["sharma mam"],
-            }).execute().data[0]
+            emp_a = (
+                client_a.table("employers")
+                .insert(
+                    {
+                        "user_id": user_a_id,
+                        "name": "Sharma Madam",
+                        "name_aliases": ["sharma mam"],
+                    }
+                )
+                .execute()
+                .data[0]
+            )
 
-            draft_a = client_a.table("ledger_entries").insert({
-                "user_id": user_a_id,
-                "employer_id": emp_a["id"],
-                "work_date": "2026-11-25",
-                "hours": 4.0,
-                "amount_earned": 1500.0,
-                "status": "draft",
-            }).execute().data[0]
+            draft_a = (
+                client_a.table("ledger_entries")
+                .insert(
+                    {
+                        "user_id": user_a_id,
+                        "employer_id": emp_a["id"],
+                        "work_date": "2026-11-25",
+                        "hours": 4.0,
+                        "amount_earned": 1500.0,
+                        "status": "draft",
+                    }
+                )
+                .execute()
+                .data[0]
+            )
 
-            confirmed_a_draft = client_a.table("ledger_entries").insert({
-                "user_id": user_a_id,
-                "employer_id": emp_a["id"],
-                "work_date": "2026-11-24",
-                "hours": 8.0,
-                "amount_earned": 2000.0,
-                "status": "draft",
-            }).execute().data[0]
+            confirmed_a_draft = (
+                client_a.table("ledger_entries")
+                .insert(
+                    {
+                        "user_id": user_a_id,
+                        "employer_id": emp_a["id"],
+                        "work_date": "2026-11-24",
+                        "hours": 8.0,
+                        "amount_earned": 2000.0,
+                        "status": "draft",
+                    }
+                )
+                .execute()
+                .data[0]
+            )
             client_a.table("ledger_entries").update({"status": "confirmed"}).eq(
                 "id", confirmed_a_draft["id"]
             ).execute()
 
             # 4. User B creates an employer + 1 confirmed entry (3000)
-            emp_b = client_b.table("employers").insert({
-                "user_id": user_b_id,
-                "name": "Verma Sir",
-            }).execute().data[0]
+            emp_b = (
+                client_b.table("employers")
+                .insert(
+                    {
+                        "user_id": user_b_id,
+                        "name": "Verma Sir",
+                    }
+                )
+                .execute()
+                .data[0]
+            )
 
-            entry_b = client_b.table("ledger_entries").insert({
-                "user_id": user_b_id,
-                "employer_id": emp_b["id"],
-                "work_date": "2026-11-25",
-                "hours": 8.0,
-                "amount_earned": 3000.0,
-                "status": "confirmed",
-            }).execute().data[0]
+            entry_b = (
+                client_b.table("ledger_entries")
+                .insert(
+                    {
+                        "user_id": user_b_id,
+                        "employer_id": emp_b["id"],
+                        "work_date": "2026-11-25",
+                        "hours": 8.0,
+                        "amount_earned": 3000.0,
+                        "status": "confirmed",
+                    }
+                )
+                .execute()
+                .data[0]
+            )
 
             # 5. Assert User A CANNOT read, update, or delete User B's rows
             emp_b_res = client_a.table("employers").select("*").eq("id", emp_b["id"]).execute()
@@ -142,9 +179,12 @@ class TestSupabaseRLSIsolation:
             )
             assert entry_b_res.data == []
 
-            upd = client_a.table("ledger_entries").update(
-                {"amount_earned": 1.0}
-            ).eq("id", entry_b["id"]).execute()
+            upd = (
+                client_a.table("ledger_entries")
+                .update({"amount_earned": 1.0})
+                .eq("id", entry_b["id"])
+                .execute()
+            )
             assert upd.data == []
 
             dlt = client_a.table("ledger_entries").delete().eq("id", entry_b["id"]).execute()
@@ -167,12 +207,76 @@ class TestSupabaseRLSIsolation:
             assert float(dues_res[0]["total_pending"]) == 2000.0
             assert int(dues_res[0]["entry_count"]) == 1
 
+            # 7. Assert latency_metrics RLS isolation & authenticated-only GRANTs
+            lm_a = (
+                client_a.table("latency_metrics")
+                .insert(
+                    {
+                        "user_id": user_a_id,
+                        "room_name": "hisaab-rls-a",
+                        "session_id": "sess-rls-a",
+                        "turn_id": "turn-1",
+                        "language": "hi",
+                        "total_ttfa_ms": 420.5,
+                        "transcript_consent": False,
+                    }
+                )
+                .execute()
+                .data
+            )
+            assert len(lm_a) == 1
+            lm_b = (
+                client_b.table("latency_metrics")
+                .insert(
+                    {
+                        "user_id": user_b_id,
+                        "room_name": "hisaab-rls-b",
+                        "session_id": "sess-rls-b",
+                        "turn_id": "turn-1",
+                        "language": "mr",
+                        "total_ttfa_ms": 390.0,
+                        "transcript_consent": False,
+                    }
+                )
+                .execute()
+                .data
+            )
+            assert len(lm_b) == 1
+
+            # User A cannot read User B's latency_metrics rows
+            b_rows = client_a.table("latency_metrics").select("*").eq("id", lm_b[0]["id"]).execute()
+            assert b_rows.data == []
+            a_rows = client_a.table("latency_metrics").select("*").eq("id", lm_a[0]["id"]).execute()
+            assert a_rows.data != []
+
+            # Unauthenticated anon client cannot read or insert latency_metrics
+            from postgrest.exceptions import APIError
+
+            anon_client = create_client(url, anon_key)
+            assert anon_client.table("latency_metrics").select("*").execute().data == []
+            with pytest.raises(APIError):
+                anon_client.table("latency_metrics").insert(
+                    {
+                        "user_id": user_a_id,
+                        "room_name": "hisaab-rls-anon",
+                        "session_id": "sess-rls-anon",
+                        "turn_id": "turn-1",
+                    }
+                ).execute()
+
         finally:
-            # 7. Clean up ephemeral test data and auth users via admin client
+            # 8. Clean up ephemeral test data and auth users via admin client
+            cleanup_tables = (
+                "latency_metrics",
+                "payments",
+                "ledger_entries",
+                "employers",
+                "profiles",
+            )
             for uid in (user_a_id, user_b_id):
                 if uid:
                     try:
-                        for tbl in ("payments", "ledger_entries", "employers", "profiles"):
+                        for tbl in cleanup_tables:
                             col = "id" if tbl == "profiles" else "user_id"
                             admin.table(tbl).delete().eq(col, uid).execute()
                         admin.auth.admin.delete_user(uid)

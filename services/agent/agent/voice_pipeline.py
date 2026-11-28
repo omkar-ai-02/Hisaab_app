@@ -2,21 +2,34 @@
 Voice Pipeline Factory — wires STT, LLM, and TTS providers behind LiveKit's
 native `FallbackAdapter` classes from `AgentSettings`.
 
-Primary:  Sarvam Saaras STT (`linear16` Bulbul TTS)
-Fallback: ElevenLabs STT / TTS (when ELEVENLABS_API_KEY is configured)
-LLM order: OpenRouter fast -> quality -> fallback (+ optional Sarvam LLM)
+LLM provider chain (in order):
+  1. Groq primary  (qwen/qwen3.8-27b, reasoning_effort="none") — GROQ_ENABLED=true
+  2. Groq secondary (openai/gpt-oss-20b, reasoning_effort="low")
+  3. Sarvam LLM    (sarvam-105b-conversations) — SARVAM_LLM_ENABLED=true
+  4. OpenRouter    (fast -> quality -> fallback) — OPENROUTER_ENABLED=true (disabled by default)
+  5. Google Gemini (gemini-2.0-flash)           — GEMINI_ENABLED=true (disabled by default;
+                                                  free tier trains on data — synthetic data only!)
+
+STT: Sarvam Saaras v4 primary (sarvam_vad endpointing) -> Sarvam REST -> ElevenLabs fallback
+TTS: Sarvam Bulbul per-language primary -> ElevenLabs fallback
+
+MOCK_PROVIDERS=true: returns lightweight stub providers for unit/integration tests
+(no paid API calls; zero Sarvam cost).
 """
 
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from livekit.agents import llm, stt, tts, vad
 from livekit.plugins import elevenlabs, openai, sarvam
 
+from agent import circuit_breaker as cb
+from agent._schemas import Language
 from agent.config import AgentSettings
-from packages.shared.schemas import Language
+from agent.mock_providers import make_mock_llm, make_mock_stt, make_mock_tts
 
 logger = logging.getLogger("hisaab.agent.pipeline")
 
@@ -25,6 +38,11 @@ OPENROUTER_HEADERS = {
     "HTTP-Referer": "https://hisaab.app",
     "X-Title": "Hisaab Voice Ledger",
 }
+
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+
+# Google AI Studio / Gemini OpenAI-compatible endpoint
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 
 def to_bcp47(lang: str | Language) -> str:
@@ -55,14 +73,15 @@ class PipelineComponents:
     stt: stt.FallbackAdapter
     llm: llm.FallbackAdapter
     tts: tts.FallbackAdapter
-    primary_sarvam_stt: sarvam.STTRealtime | sarvam.STT | None = None
-    primary_sarvam_tts: sarvam.TTS | None = None
-    fast_llm_model: str = "google/gemini-3.5-flash-lite"
+    primary_sarvam_stt: Any = None
+    primary_sarvam_tts: Any = None
+    fast_llm_model: str = "qwen/qwen3.8-27b"
     active_tts_model: str = "bulbul:v3"
+    llm_provider_ids: list[str] = field(default_factory=list)
 
 
 def build_stt_fallback(
-    providers: list[stt.STT],
+    providers: list[Any],
     *,
     vad_instance: vad.VAD | None = None,
     attempt_timeout: float = 8.0,
@@ -78,7 +97,7 @@ def build_stt_fallback(
 
 
 def build_tts_fallback(
-    providers: list[tts.TTS],
+    providers: list[Any],
     *,
     sample_rate: int | None = None,
 ) -> tts.FallbackAdapter:
@@ -91,7 +110,7 @@ def build_tts_fallback(
 
 
 def build_llm_fallback(
-    providers: list[llm.LLM],
+    providers: list[Any],
     *,
     attempt_timeout: float = 8.0,
 ) -> llm.FallbackAdapter:
@@ -111,13 +130,20 @@ def build_stt(
     language: str | Language = "hi",
     *,
     vad_instance: vad.VAD | None = None,
-) -> tuple[stt.FallbackAdapter, sarvam.STTRealtime | sarvam.STT]:
+) -> tuple[stt.FallbackAdapter, Any]:
     """
     Build STT FallbackAdapter according to `settings.stt_endpointing_mode`:
       - "sarvam_vad": Sarvam STTRealtime (server-side endpointing="vad") -> REST/WS fallback
       - "silero_dynamic": Sarvam STT streaming paired with Silero VAD
     Plus ElevenLabs STT fallback when ELEVENLABS_API_KEY is configured.
+
+    When MOCK_PROVIDERS=true, returns a MockSTT that emits canned Hindi utterances.
     """
+    if settings.mock_providers:
+        mock = make_mock_stt()
+        adapter = build_stt_fallback([mock], vad_instance=vad_instance)
+        return adapter, mock
+
     bcp = to_bcp47(language)
     providers: list[stt.STT] = []
 
@@ -139,7 +165,6 @@ def build_stt(
             api_key=settings.sarvam_api_key,
         )
         providers.append(primary)
-        # Secondary Sarvam streaming endpoint in case realtime WS drops
         providers.append(
             sarvam.STT(
                 language=bcp,
@@ -164,11 +189,18 @@ def build_stt(
 def build_tts(
     settings: AgentSettings,
     language: str | Language = "hi",
-) -> tuple[tts.FallbackAdapter, sarvam.TTS, str]:
+) -> tuple[tts.FallbackAdapter, Any, str]:
     """
     Build TTS FallbackAdapter with per-language Sarvam model/speaker and `linear16` codec
     (lowest streaming TTFA: ~248ms vs ~845ms for mp3).
+
+    When MOCK_PROVIDERS=true, returns a MockTTS that emits silence.
     """
+    if settings.mock_providers:
+        mock = make_mock_tts()
+        adapter = build_tts_fallback([mock])
+        return adapter, mock, "mock"
+
     bcp, model, speaker = tts_profile_for_language(settings, language)
     primary = sarvam.TTS(
         target_language_code=bcp,
@@ -192,49 +224,143 @@ def build_tts(
     return adapter, primary, model
 
 
-def build_llm(settings: AgentSettings) -> llm.FallbackAdapter:
-    """
-    Build LLM FallbackAdapter in strict order:
-      1. OPENROUTER_FAST_MODEL    (google/gemini-3.5-flash-lite, minimal reasoning effort)
-      2. OPENROUTER_QUALITY_MODEL (google/gemini-3.5-flash)
-      3. OPENROUTER_FALLBACK_MODEL (deepseek/deepseek-v4.1-flash)
-      4. Optional Sarvam LLM (`sarvam-105b-conversations`) if SARVAM_LLM_ENABLED=true
-    """
-    fast_extra = (
-        {"reasoning": {"effort": settings.openrouter_reasoning_effort}}
-        if settings.openrouter_reasoning_effort
-        else None
-    )
-    fast = openai.LLM(
-        model=settings.openrouter_fast_model,
-        api_key=settings.openrouter_api_key,
-        base_url=OPENROUTER_BASE_URL,
-        extra_headers=OPENROUTER_HEADERS,
-        extra_body=fast_extra if fast_extra else {},
-    )
-    quality = openai.LLM(
-        model=settings.openrouter_quality_model,
-        api_key=settings.openrouter_api_key,
-        base_url=OPENROUTER_BASE_URL,
-        extra_headers=OPENROUTER_HEADERS,
-    )
-    fallback = openai.LLM(
-        model=settings.openrouter_fallback_model,
-        api_key=settings.openrouter_api_key,
-        base_url=OPENROUTER_BASE_URL,
-        extra_headers=OPENROUTER_HEADERS,
-    )
-    providers: list[llm.LLM] = [fast, quality, fallback]
+def _build_groq_llm(settings: AgentSettings, model: str) -> openai.LLM:
+    """Return an openai.LLM pointed at Groq's OpenAI endpoint with low reasoning latency."""
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "api_key": settings.groq_api_key or "",
+        "base_url": GROQ_BASE_URL,
+        "max_completion_tokens": settings.llm_max_tokens,
+    }
+    lower = model.lower()
+    if "qwen3" in lower:
+        kwargs["reasoning_effort"] = "none"
+    elif "gpt-oss" in lower:
+        kwargs["reasoning_effort"] = "low"
+    return openai.LLM(**kwargs)
 
+
+def build_llm(settings: AgentSettings) -> tuple[llm.FallbackAdapter, list[str]]:
+    """
+    Build LLM FallbackAdapter in strict priority order, filtering out any provider
+    currently tripped in the in-process circuit breaker (unless all are open):
+      1. Groq primary   (GROQ_ENABLED=true, GROQ_PRIMARY_MODEL)
+      2. Groq secondary (GROQ_SECONDARY_MODEL)
+      3. Sarvam LLM     (SARVAM_LLM_ENABLED=true)
+      4. OpenRouter     (OPENROUTER_ENABLED=true)  — fast -> quality -> fallback
+      5. Gemini         (GEMINI_ENABLED=true; synthetic data only on free tier)
+
+    Returns (FallbackAdapter, ordered_provider_ids) for circuit breaker integration.
+    When MOCK_PROVIDERS=true, returns a single MockLLM that returns canned tool calls.
+    """
+    if settings.mock_providers:
+        mock = make_mock_llm()
+        return build_llm_fallback([mock]), ["mock_llm"]
+
+    candidates: list[tuple[str, llm.LLM]] = []
+
+    # ── 1. Groq ──────────────────────────────────────────────────────────
+    if settings.groq_enabled and settings.groq_api_key:
+        candidates.append(
+            (
+                f"groq:{settings.groq_primary_model}",
+                _build_groq_llm(settings, settings.groq_primary_model),
+            )
+        )
+        sec = settings.groq_secondary_model
+        if sec and sec != settings.groq_primary_model:
+            candidates.append((f"groq:{sec}", _build_groq_llm(settings, sec)))
+
+    # ── 2. Sarvam LLM ────────────────────────────────────────────────────
     if settings.sarvam_llm_enabled:
-        providers.append(
-            sarvam.LLM(
-                model=settings.sarvam_llm_model,
-                api_key=settings.sarvam_api_key,
+        candidates.append(
+            (
+                f"sarvam:{settings.sarvam_llm_model}",
+                sarvam.LLM(
+                    model=settings.sarvam_llm_model,
+                    api_key=settings.sarvam_api_key,
+                ),
             )
         )
 
-    return build_llm_fallback(providers)
+    # ── 3. OpenRouter ────────────────────────────────────────────────────
+    if settings.openrouter_enabled and settings.openrouter_api_key:
+        fast_extra = (
+            {"reasoning": {"effort": settings.openrouter_reasoning_effort}}
+            if settings.openrouter_reasoning_effort
+            else {}
+        )
+        candidates.extend(
+            [
+                (
+                    f"openrouter:{settings.openrouter_fast_model}",
+                    openai.LLM(
+                        model=settings.openrouter_fast_model,
+                        api_key=settings.openrouter_api_key,
+                        base_url=OPENROUTER_BASE_URL,
+                        extra_headers=OPENROUTER_HEADERS,
+                        extra_body=fast_extra,
+                        max_completion_tokens=settings.llm_max_tokens,
+                    ),
+                ),
+                (
+                    f"openrouter:{settings.openrouter_quality_model}",
+                    openai.LLM(
+                        model=settings.openrouter_quality_model,
+                        api_key=settings.openrouter_api_key,
+                        base_url=OPENROUTER_BASE_URL,
+                        extra_headers=OPENROUTER_HEADERS,
+                        max_completion_tokens=settings.llm_max_tokens,
+                    ),
+                ),
+                (
+                    f"openrouter:{settings.openrouter_fallback_model}",
+                    openai.LLM(
+                        model=settings.openrouter_fallback_model,
+                        api_key=settings.openrouter_api_key,
+                        base_url=OPENROUTER_BASE_URL,
+                        extra_headers=OPENROUTER_HEADERS,
+                        max_completion_tokens=settings.llm_max_tokens,
+                    ),
+                ),
+            ]
+        )
+
+    # ── 4. Gemini (Google AI Studio) — SYNTHETIC DATA ONLY on free tier ──
+    if settings.gemini_enabled and settings.gemini_api_key:
+        logger.info(
+            "LLM chain | gemini enabled model=%s "
+            "(WARNING: free tier trains on data — synthetic data only)",
+            settings.gemini_model,
+        )
+        candidates.append(
+            (
+                f"gemini:{settings.gemini_model}",
+                openai.LLM(
+                    model=settings.gemini_model,
+                    api_key=settings.gemini_api_key,
+                    base_url=GEMINI_BASE_URL,
+                    max_completion_tokens=settings.llm_max_tokens,
+                ),
+            )
+        )
+
+    if not candidates:
+        raise RuntimeError(
+            "No LLM providers configured. Set GROQ_ENABLED=true and GROQ_API_KEY, "
+            "or enable SARVAM_LLM_ENABLED / OPENROUTER_ENABLED."
+        )
+
+    healthy = list(cb.filter_available(candidates, settings.circuit_breaker_cooldown_sec))
+    if not healthy:
+        # All circuits tripped — reset/use full chain as last-resort probe rather than crashing.
+        logger.warning("All LLM circuits open; probing full chain anyway")
+        healthy = candidates
+
+    provider_ids = [pid for pid, _ in healthy]
+    providers = [pobj for _, pobj in healthy]
+    logger.info("LLM chain | active order: %s", provider_ids)
+    return build_llm_fallback(providers), provider_ids
 
 
 def build_pipeline(
@@ -246,13 +372,26 @@ def build_pipeline(
     """Build complete STT/LLM/TTS FallbackAdapter bundle from AgentSettings."""
     stt_adapter, primary_stt = build_stt(settings, language, vad_instance=vad_instance)
     tts_adapter, primary_tts, tts_model = build_tts(settings, language)
-    llm_adapter = build_llm(settings)
+    llm_adapter, provider_ids = build_llm(settings)
+
+    first_id = provider_ids[0] if provider_ids else ""
+    fast_model = (
+        first_id.split(":", 1)[1]
+        if ":" in first_id
+        else (
+            settings.groq_primary_model
+            if (settings.groq_enabled and settings.groq_api_key)
+            else settings.openrouter_fast_model
+        )
+    )
+
     return PipelineComponents(
         stt=stt_adapter,
         llm=llm_adapter,
         tts=tts_adapter,
-        primary_sarvam_stt=primary_stt,
-        primary_sarvam_tts=primary_tts,
-        fast_llm_model=settings.openrouter_fast_model,
+        primary_sarvam_stt=primary_stt if not settings.mock_providers else None,
+        primary_sarvam_tts=primary_tts if not settings.mock_providers else None,
+        fast_llm_model=fast_model,
         active_tts_model=tts_model,
+        llm_provider_ids=provider_ids,
     )

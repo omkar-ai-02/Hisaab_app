@@ -87,6 +87,7 @@ class SessionMetricsTracker:
     total_stt_cost_usd: float = 0.0
     total_tts_cost_usd: float = 0.0
     total_llm_cost_usd: float = 0.0
+    total_tts_characters: int = 0
     _last_eou_ms: float | None = None
     _last_stt_dur_s: float = 0.0
     _last_stt_label: str = "sarvam"
@@ -159,6 +160,7 @@ class SessionMetricsTracker:
             self.total_stt_cost_usd += stt_cost
             self.total_tts_cost_usd += tts_cost
             self.total_llm_cost_usd += llm_cost
+            self.total_tts_characters += int(m.characters_count or 0)
 
             record = {
                 "user_id": self.user_ctx.user_id,
@@ -199,18 +201,36 @@ class SessionMetricsTracker:
             logger.warning("Failed to persist latency_metrics (%s)", type(exc).__name__)
 
     def log_session_summary(self) -> dict:
-        elapsed_s = round(time.monotonic() - self.started_at, 2)
+        """Log structured INR/USD cost breakdown including INR per conversation minute."""
+        elapsed_s = max(0.01, round(time.monotonic() - self.started_at, 2))
+        elapsed_min = elapsed_s / 60.0
+        rate = PRICING.usd_inr_rate
+        stt_inr = self.total_stt_cost_usd * rate
+        tts_inr = self.total_tts_cost_usd * rate
+        llm_inr = self.total_llm_cost_usd * rate
         total_usd = self.total_stt_cost_usd + self.total_tts_cost_usd + self.total_llm_cost_usd
+        total_inr = total_usd * rate
+        cost_per_min_inr = total_inr / elapsed_min if elapsed_min > 0 else 0.0
+
         summary = {
             "session_id": self.session_id,
             "duration_seconds": elapsed_s,
             "turns": len(self.turns),
+            "total_tts_characters": self.total_tts_characters,
             "estimated_stt_cost_usd": round(self.total_stt_cost_usd, 6),
             "estimated_tts_cost_usd": round(self.total_tts_cost_usd, 6),
             "estimated_llm_cost_usd": round(self.total_llm_cost_usd, 6),
             "estimated_total_cost_usd": round(total_usd, 6),
-            "estimated_total_cost_inr": round(total_usd * PRICING.usd_inr_rate, 4),
-            "pricing_sources": [PRICING.source_sarvam, PRICING.source_openrouter],
+            "estimated_stt_cost_inr": round(stt_inr, 4),
+            "estimated_tts_cost_inr": round(tts_inr, 4),
+            "estimated_llm_cost_inr": round(llm_inr, 4),
+            "estimated_total_cost_inr": round(total_inr, 4),
+            "estimated_cost_per_minute_inr": round(cost_per_min_inr, 4),
+            "pricing_sources": [
+                PRICING.source_sarvam,
+                PRICING.source_groq,
+                PRICING.source_openrouter,
+            ],
         }
         logger.info("session_summary=%s", json.dumps(summary))
         return summary

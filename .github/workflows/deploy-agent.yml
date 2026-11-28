@@ -6,7 +6,7 @@ on:
     paths:
       - "services/agent/**"
       - "packages/shared/**"
-      - "livekit.toml"
+      - "services/agent/livekit.toml"
 
 jobs:
   deploy:

@@ -35,6 +35,8 @@ from livekit.agents import (
 from livekit.plugins import silero
 
 from agent import budget
+from agent import circuit_breaker as cb
+from agent.audio_cache import say_cached_or_tts
 from agent.config import AgentSettings, get_agent_settings
 from agent.hisaab_agent import HisaabAgent
 from agent.jwt_client import UserContext, extract_token_from_attributes
@@ -190,6 +192,22 @@ async def entrypoint(ctx: JobContext) -> None:
         transcript_consent=settings.transcript_consent_default,
     )
 
+    # Wire LiveKit FallbackAdapter availability events into the cross-session circuit breaker
+    def _on_llm_availability(ev) -> None:
+        ev_model = getattr(getattr(ev, "llm", None), "model", None)
+        matched_id = next(
+            (pid for pid in pipeline.llm_provider_ids if ev_model and pid.endswith(ev_model)),
+            None,
+        )
+        if not matched_id:
+            return
+        if getattr(ev, "available", True):
+            cb.record_success(matched_id)
+        else:
+            cb.record_failure(matched_id)
+
+    pipeline.llm.on("llm_availability_changed", _on_llm_availability)
+
     # Check daily & global budgets before opening the voice loop
     try:
         await budget.check_budget(user_ctx)
@@ -197,8 +215,15 @@ async def entrypoint(ctx: JobContext) -> None:
         logger.warning(
             "Budget guard blocked session code=%s user_id=%s", exc.error_code, user_ctx.user_id
         )
+        phrase_key = exc.error_code.lower()
         await session.start(agent=agent, room=ctx.room)
-        await session.say(exc.message, allow_interruptions=False)
+        await say_cached_or_tts(
+            session,
+            phrase_key,
+            exc.message,
+            user_ctx.language,
+            allow_interruptions=False,
+        )
         await session.aclose()
         await _disconnect_room(ctx.room)
         return
@@ -207,6 +232,7 @@ async def entrypoint(ctx: JobContext) -> None:
     session_started_at = time.monotonic()
     last_activity_at = time.monotonic()
     user_has_spoken = False
+    tts_cap_hit = False
     closing = asyncio.Event()
 
     # Listen for refreshed Supabase JWT pushed via participant attributes (never log attributes)
@@ -238,6 +264,15 @@ async def entrypoint(ctx: JobContext) -> None:
         )
         if record and not user_ctx.is_console:
             asyncio.create_task(tracker.persist_turn(record))
+        if tracker.total_tts_characters >= settings.tts_chars_per_session_cap:
+            nonlocal tts_cap_hit
+            if not tts_cap_hit:
+                tts_cap_hit = True
+                logger.warning(
+                    "TTS char cap reached (%d/%d)",
+                    tracker.total_tts_characters,
+                    settings.tts_chars_per_session_cap,
+                )
 
     @session.on("close")
     def _on_close(_ev) -> None:
@@ -253,7 +288,7 @@ async def entrypoint(ctx: JobContext) -> None:
                 logger.info("JWT expired during active session user_id=%s", user_ctx.user_id)
                 msg = POLITE_EXPIRED_MSG.get(agent.current_language, POLITE_EXPIRED_MSG["hi"])
                 with contextlib.suppress(Exception):
-                    await session.say(msg, allow_interruptions=False)
+                    await say_cached_or_tts(session, "jwt_expired", msg, agent.current_language)
                 closing.set()
                 break
 
@@ -266,7 +301,18 @@ async def entrypoint(ctx: JobContext) -> None:
                 logger.info("Idle timeout (%.0fs) reached", idle_limit)
                 msg = POLITE_IDLE_MSG.get(agent.current_language, POLITE_IDLE_MSG["hi"])
                 with contextlib.suppress(Exception):
-                    await session.say(msg, allow_interruptions=False)
+                    await say_cached_or_tts(session, "idle_timeout", msg, agent.current_language)
+                closing.set()
+                break
+
+            if tts_cap_hit:
+                with contextlib.suppress(Exception):
+                    await say_cached_or_tts(
+                        session,
+                        "tts_cap_reached",
+                        "Session speech limit reached.",
+                        agent.current_language,
+                    )
                 closing.set()
                 break
 
@@ -274,7 +320,9 @@ async def entrypoint(ctx: JobContext) -> None:
                 logger.info("Max session duration (%.0fs) reached", settings.max_session_length_sec)
                 msg = POLITE_MAX_LEN_MSG.get(agent.current_language, POLITE_MAX_LEN_MSG["hi"])
                 with contextlib.suppress(Exception):
-                    await session.say(msg, allow_interruptions=False)
+                    await say_cached_or_tts(
+                        session, "max_session_length", msg, agent.current_language
+                    )
                 closing.set()
                 break
 

@@ -50,10 +50,16 @@ def _test_settings(**overrides) -> AgentSettings:
         "SUPABASE_URL": "https://test.supabase.co",
         "SUPABASE_ANON_KEY": "sb_anon_test_key_12345",
         "SARVAM_API_KEY": "sk_sarvam_secret_marker_999",
+        "GROQ_API_KEY": "gsk_test_groq_key_marker_111",
+        "GROQ_ENABLED": True,
+        "GROQ_PRIMARY_MODEL": "qwen/qwen3.8-27b",
+        "GROQ_SECONDARY_MODEL": "openai/gpt-oss-20b",
         "OPENROUTER_API_KEY": "sk-or-secret-marker-888",
+        "OPENROUTER_ENABLED": False,
         "ELEVENLABS_API_KEY": "sk_eleven_secret_marker_777",
         "SARVAM_LLM_ENABLED": False,
         "STT_ENDPOINTING_MODE": "sarvam_vad",
+        "MOCK_PROVIDERS": False,
     }
     defaults.update(overrides)
     return AgentSettings(_env_file=None, **defaults)
@@ -147,23 +153,61 @@ class TestVoicePipelineFactory:
         assert speaker == "ishita_mr_conversational"
         assert cfg.sarvam_tts_codec == "linear16"
 
-    def test_llm_order_and_optional_sarvam_llm(self):
-        cfg_off = _test_settings(SARVAM_LLM_ENABLED=False)
-        llm_off = build_llm(cfg_off)
-        assert [p.model for p in llm_off._llm_instances] == [
-            "google/gemini-3.5-flash-lite",
-            "google/gemini-3.5-flash",
-            "deepseek/deepseek-v4.1-flash",
+    def test_llm_order_groq_primary_then_sarvam(self):
+        """Groq enabled → primary + secondary Groq LLMs first, optional Sarvam after."""
+        cfg_no_sarvam = _test_settings(SARVAM_LLM_ENABLED=False)
+        llm_adapter, ids = build_llm(cfg_no_sarvam)
+        assert isinstance(llm_adapter, llm.FallbackAdapter)
+        assert ids == [
+            "groq:qwen/qwen3.8-27b",
+            "groq:openai/gpt-oss-20b",
         ]
 
-        cfg_on = _test_settings(SARVAM_LLM_ENABLED=True)
-        llm_on = build_llm(cfg_on)
-        assert [p.model for p in llm_on._llm_instances] == [
-            "google/gemini-3.5-flash-lite",
-            "google/gemini-3.5-flash",
-            "deepseek/deepseek-v4.1-flash",
-            "sarvam-105b-conversations",
+        cfg_with_sarvam = _test_settings(SARVAM_LLM_ENABLED=True)
+        llm_sarvam, ids_sarvam = build_llm(cfg_with_sarvam)
+        assert ids_sarvam == [
+            "groq:qwen/qwen3.8-27b",
+            "groq:openai/gpt-oss-20b",
+            "sarvam:sarvam-105b-conversations",
         ]
+
+    def test_openrouter_added_when_enabled(self):
+        """When OPENROUTER_ENABLED=true, three OpenRouter models appended after Groq."""
+        cfg = _test_settings(OPENROUTER_ENABLED=True)
+        _, ids = build_llm(cfg)
+        assert ids[0] == "groq:qwen/qwen3.8-27b"
+        or_ids = [i for i in ids if i.startswith("openrouter:")]
+        assert len(or_ids) == 3
+
+    def test_llm_raises_when_no_providers_configured(self):
+        """No providers → RuntimeError with helpful message."""
+        cfg = _test_settings(
+            GROQ_ENABLED=False,
+            SARVAM_LLM_ENABLED=False,
+            OPENROUTER_ENABLED=False,
+            GEMINI_ENABLED=False,
+        )
+        with pytest.raises(RuntimeError, match="No LLM providers configured"):
+            build_llm(cfg)
+
+    def test_mock_providers_llm_returns_canned_tool_call(self):
+        """MOCK_PROVIDERS=true → MockLLM, single provider id 'mock_llm'."""
+        cfg = _test_settings(MOCK_PROVIDERS=True)
+        llm_adapter, ids = build_llm(cfg)
+        assert ids == ["mock_llm"]
+
+    def test_circuit_breaker_skips_tripped_primary_provider(self):
+        """Open circuit for Groq primary skips straight to Groq secondary."""
+        from agent import circuit_breaker as cb
+
+        cb.reset_all()
+        try:
+            cb.record_failure("groq:qwen/qwen3.8-27b")
+            cfg = _test_settings(SARVAM_LLM_ENABLED=True)
+            _, ids = build_llm(cfg)
+            assert ids == ["groq:openai/gpt-oss-20b", "sarvam:sarvam-105b-conversations"]
+        finally:
+            cb.reset_all()
 
     def test_stt_endpointing_modes(self):
         cfg_rt = _test_settings(STT_ENDPOINTING_MODE="sarvam_vad")
@@ -332,6 +376,7 @@ class TestJWTAndSecurity:
             secret_jwt,
             refreshed_jwt,
             cfg.sarvam_api_key,
+            cfg.groq_api_key,
             cfg.openrouter_api_key,
             cfg.livekit_api_secret,
             "supabase_access_token",
@@ -403,9 +448,14 @@ class TestBudgetAndMetrics:
         )
         assert "Sunita" in agent.greeting_text()
 
-        # Switch mid-conversation to Marathi
+        # Switch mid-conversation to Marathi + verify history truncation
+        chat_ctx = llm.ChatContext()
+        for i in range(20):
+            chat_ctx.add_message(role="user", content=f"Turn {i}")
+            chat_ctx.add_message(role="assistant", content=f"Reply {i}")
         msg = llm.ChatMessage(role="user", content=["मला आज चार तास कामाची नोंद करायची आहे"])
-        await agent.on_user_turn_completed(llm.ChatContext(), msg)
+        await agent.on_user_turn_completed(chat_ctx, msg)
+        assert len(chat_ctx.items) <= cfg.llm_max_history_turns * 2
         assert agent.current_language == "mr"
         mock_stt.update_options.assert_called_with(language="mr-IN")
         mock_tts.update_options.assert_called_with(
@@ -421,3 +471,28 @@ class TestBudgetAndMetrics:
         )
         assert estimate_llm_cost_usd(1000, 200, "google/gemini-3.5-flash-lite") > 0
         assert any(p.name == ".env" for p in ENV_SEARCH_PATHS)
+
+    def test_cached_audio_files_and_demo_mode(self, monkeypatch):
+        from agent.audio_cache import CACHED_PHRASES, get_cached_wav_path, iter_cached_wav_frames
+
+        for lang in ("hi", "mr", "en"):
+            for key in CACHED_PHRASES[lang]:
+                path = get_cached_wav_path(key, lang)
+                assert path is not None, f"Missing cached WAV: {lang}/{key}.wav"
+        frames = iter_cached_wav_frames("daily_limit", "hi")
+        assert frames is not None
+
+        # Verify demo_mode uses demo_voice_minutes_cap (3.0 min) instead of 30.0 min
+        monkeypatch.setenv("DEMO_MODE", "true")
+        monkeypatch.setenv("DEMO_VOICE_MINUTES_CAP", "3.0")
+        from agent.config import get_agent_settings
+
+        get_agent_settings.cache_clear()
+        try:
+            ctx = UserContext.for_console()
+            import asyncio
+
+            cap = asyncio.run(budget.check_budget(ctx))
+            assert cap == 3.0
+        finally:
+            get_agent_settings.cache_clear()

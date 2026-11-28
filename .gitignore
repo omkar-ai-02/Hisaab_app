@@ -64,5 +64,7 @@ logs/
 
 # ── Probe audio & local benchmark artifacts ──────────
 scripts/probes/output/
+scripts/probes/*_results.json
 *.wav
+!services/agent/agent/audio_cache/**/*.wav
 *.mp3

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from packages.shared.schemas import Language
+from agent._schemas import Language
 
 # Simple script-based heuristics (fast, no model needed for MVP)
 DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")

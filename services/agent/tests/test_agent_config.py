@@ -1,6 +1,6 @@
 """
 Tests for Agent configuration — Part A.3.
-Verifies path resolution, optional ElevenLabs key, readable error,
+Verifies path resolution, optional keys, readable error,
 and that SUPABASE_SERVICE_KEY is NEVER read or required by the agent.
 """
 
@@ -27,8 +27,10 @@ def clean_agent_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SUPABASE_ANON_KEY",
         "SUPABASE_SERVICE_KEY",
         "SARVAM_API_KEY",
+        "GROQ_API_KEY",
         "OPENROUTER_API_KEY",
         "ELEVENLABS_API_KEY",
+        "GEMINI_API_KEY",
     ):
         monkeypatch.delenv(key, raising=False)
 
@@ -53,7 +55,7 @@ class TestAgentConfig:
                     "SUPABASE_URL=https://example.supabase.co",
                     "SUPABASE_ANON_KEY=anon_key",
                     "SARVAM_API_KEY=sarvam_key",
-                    "OPENROUTER_API_KEY=or_key",
+                    "GROQ_API_KEY=groq_key",
                 ]
             ),
             encoding="utf-8",
@@ -61,6 +63,8 @@ class TestAgentConfig:
 
         cfg = load_agent_settings(env_file=env_file)
         assert cfg.elevenlabs_api_key is None
+        assert cfg.openrouter_api_key is None
+        assert cfg.openrouter_enabled is False
         assert not hasattr(cfg, "supabase_service_key")
         assert "supabase_service_key" not in cfg.model_dump()
 
@@ -74,7 +78,7 @@ class TestAgentConfig:
             load_agent_settings(env_file=env_file)
 
         msg = str(exc_info.value)
-        assert "OPENROUTER_API_KEY" in msg
+        assert "LIVEKIT_URL" in msg
         assert "SUPABASE_URL" in msg
         assert "SUPABASE_ANON_KEY" in msg
         assert str(env_file.resolve()) in msg

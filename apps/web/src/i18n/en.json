@@ -27,10 +27,15 @@
   "home": {
     "greeting": "Hello!",
     "ready": "Getting ready…",
+    "agent_joining": "Connecting assistant (may take 10–20s)…",
     "mic_hint": "Speak — tell us your work and wages",
     "mic_btn_start": "Start speaking",
     "mic_btn_stop": "Stop",
-    "listening": "Listening…"
+    "listening": "Listening…",
+    "tap_to_retry": "Tap to try again",
+    "captions_placeholder": "Live captions will appear here when you speak",
+    "you": "You",
+    "hisaab": "Hisaab"
   },
   "ledger": {
     "title": "Ledger",
@@ -74,6 +79,13 @@
   "errors": {
     "voice_unavailable": "Voice service unavailable. Please type instead.",
     "budget_exceeded": "Daily voice limit reached. Please try again tomorrow.",
+    "daily_limit": "Your daily voice limit is reached. Please come back tomorrow.",
+    "already_active": "Another voice session is already open. Please close it first.",
+    "rate_limited": "Too many requests right now. Please wait a few seconds.",
+    "service_busy": "Voice lines are busy right now. Please try again shortly.",
+    "mic_denied": "Microphone permission denied. Please allow mic access in browser settings.",
+    "agent_timeout": "Assistant took too long to join. Please tap retry.",
+    "unauthenticated": "Please login first to start speaking.",
     "generic": "Something went wrong. Please try again."
   }
 }

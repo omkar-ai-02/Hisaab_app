@@ -36,6 +36,7 @@ services:
     build:
       context: services/agent
       dockerfile: Dockerfile
+    command: ["python", "-m", "agent.worker", "dev"]
     env_file:
       - .env
     environment:

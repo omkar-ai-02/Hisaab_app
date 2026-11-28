@@ -196,3 +196,31 @@
 - `google/gemini-3.5-flash-lite`, `google/gemini-3.5-flash`, and `deepseek/deepseek-v4.1-flash` all exist in OpenRouter `/api/v1/models` with `tools=True` and `reasoning=True`.
 - `sarvam-30b` is deprecated on Sarvam API (`HTTP 400`); default `SARVAM_LLM_MODEL` updated to `sarvam-105b-conversations` (`HTTP 200`, `126 ms` round-trip in live probe).
 - `google/gemini-flash-1.5` is retired on OpenRouter (`HTTP 404`).
+
+---
+
+## 12. LLM Switch to Groq (2026-11-28, `scripts/probes/probe_groq.py`)
+
+**Context:** OpenRouter account returned HTTP 402 (0 credits). We switched the primary LLM chain to Groq (via `livekit.plugins.openai.LLM(base_url="https://api.groq.com/openai/v1")`, since `livekit-plugins-groq` is not packaged in `livekit-agents==1.9.0`).
+
+**Live catalog & tool-calling probe results on this Groq account:**
+- Classic Llama models (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`) are not available (`HTTP 404`); `llama3-70b-8192` is decommissioned (`HTTP 400`).
+- Available chat/tool candidates probed across Hindi, Marathi, and Hinglish:
+  - `qwen/qwen3.8-27b`: **3/3 tool calls succeeded** (`0.954s` hi, `0.930s` mr, `0.854s` hinglish). Streaming TTFT dropped from `1.260s` (default) to **`0.860s`** with `reasoning_effort="none"`.
+  - `openai/gpt-oss-20b`: 2/3 tool calls succeeded (failed tool call on Marathi; `TTFT=0.917s`, total `1.018s` with `reasoning_effort="low"`).
+  - `openai/gpt-oss-120b`: 1/3 tool calls succeeded (`HTTP 400` malformed tool JSON on Hindi; skipped tool on Marathi).
+- Account rate limits observed in headers: `1000 req/min`, `8000 tokens/min`.
+
+**Decision:**
+- Fallback chain: `groq:qwen/qwen3.8-27b` (`reasoning_effort="none"`) -> `groq:openai/gpt-oss-20b` (`reasoning_effort="low"`) -> `sarvam-105b-conversations` (`SARVAM_LLM_ENABLED=true` in production).
+- OpenRouter kept disabled behind `OPENROUTER_ENABLED=false`.
+- Google AI Studio (`GEMINI_ENABLED=false`) optional only for synthetic/non-PII testing because the free tier trains on prompts.
+- Token discipline: `LLM_MAX_TOKENS=120`, concise system prompt (<150 tokens), `ChatContext.truncate` to `LLM_MAX_HISTORY_TURNS=6` turns, plus an in-process circuit breaker (`300s` cooldown).
+
+---
+
+## 13. Sarvam Cost Control & STT Billing Verification (2026-11-28)
+
+- **Sarvam STT keepalive silence verified** (`livekit/plugins/sarvam/stt_streaming.py`): `STTRealtime` tracks billed duration on its audio clock (`_audio_duration_collector.push`). When input audio stops (muted), it sends only a 50ms silence chunk every `KEEPALIVE_INTERVAL_S = 30.0s` (`~0.1s/min`) to avoid Sarvam's 60s `inactivity_timeout`. Unmuted browser mics still stream ambient frames unless gated, so idle timeouts (`30s` initial / `60s` post-speech), `TTS_CHARS_PER_SESSION_CAP=2000`, and `DEMO_MODE` (`3.0` min cap) protect credits.
+- **Pre-generated WAV cache**: 27 static phrases (`9` keys × `hi`/`mr`/`en`, `1,688` chars one-time) saved to `services/agent/agent/audio_cache/` via `scripts/generate_cached_audio.py` and played via `session.say(text, audio=...)` with zero runtime Sarvam TTS cost.
+- **Offline test mode (`MOCK_PROVIDERS=true`)**: `services/agent/agent/mock_providers.py` stubs STT, TTS (50ms silence), and LLM (`log_wage_entry` canned call) so tests run with zero paid API calls.

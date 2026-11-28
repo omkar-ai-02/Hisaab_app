@@ -18,10 +18,11 @@ from typing import Any
 from livekit.agents import llm
 from livekit.agents.voice import Agent
 
+from agent._schemas import Language
+from agent.audio_cache import say_cached_or_tts
 from agent.config import AgentSettings
 from agent.nlp.language_detector import detect_language
 from agent.voice_pipeline import to_bcp47, tts_profile_for_language
-from packages.shared.schemas import Language
 
 logger = logging.getLogger("hisaab.agent.core")
 
@@ -34,19 +35,18 @@ GREETINGS: dict[str, str] = {
 
 
 def build_system_instructions(display_name: str, initial_language: str) -> str:
+    """Concise system prompt (<150 tokens) to minimize per-turn Groq token usage."""
     return (
-        f"You are Hisaab (हिसाब / हिशोब), a warm, respectful voice assistant helping "
-        f"India's informal workers track wages. The user's name is {display_name}. "
-        f"Initial language hint: {initial_language}.\n"
-        "STRICT VOICE RULES:\n"
-        "1. Reply ONLY in the same language and style the user just spoke "
-        "(Hindi in Devanagari, Marathi in Devanagari, English, or Hinglish). "
-        "If the user switches language mid-conversation, switch immediately.\n"
-        "2. Maximum 2 short sentences per reply. Never use markdown, bullet lists, or emojis.\n"
-        "3. Write numbers and rupee amounts naturally for speech "
-        "(e.g., 'दो हजार रुपये', 'चार तास', '2000 rupees').\n"
-        "4. In this stage, briefly repeat back what you heard and ask what "
-        "wage entry or question they want to log next."
+        "You are Hisaab (हिसाब/हिशोब), a warm voice assistant helping Indian "
+        "informal workers track wages. "
+        f"User: {display_name}, initial lang: {initial_language}.\n"
+        "RULES:\n"
+        "1. Reply in the exact language/style the user just spoke "
+        "(Hindi Devanagari, Marathi Devanagari, English, or Hinglish).\n"
+        "2. Max 2 short spoken sentences. No markdown, lists, or emojis.\n"
+        "3. Write numbers naturally for speech.\n"
+        "4. Briefly repeat back what you heard and ask what work or wage entry "
+        "they want to log next."
     )
 
 
@@ -79,13 +79,25 @@ class HisaabAgent(Agent):
         return tmpl.format(name=self.display_name)
 
     async def on_enter(self) -> None:
-        """Speak a short personalized greeting on session start (barge-in enabled)."""
+        """Speak a short personalized greeting on session start (cached WAV when generic)."""
+        if self.display_name.strip().lower() in ("", "dost"):
+            await say_cached_or_tts(
+                self.session,
+                "greeting_default",
+                self.greeting_text(),
+                self.current_language,
+                allow_interruptions=True,
+            )
+            return
         await self.session.say(self.greeting_text(), allow_interruptions=True)
 
     async def on_user_turn_completed(
         self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage
     ) -> None:
-        """Follow user language mid-conversation before generating the LLM reply."""
+        """Trim history to last N turns and follow user language mid-conversation."""
+        max_items = max(2, self._settings.llm_max_history_turns * 2)
+        turn_ctx.truncate(max_items=max_items)
+
         text = new_message.text_content or ""
         if not text.strip():
             return

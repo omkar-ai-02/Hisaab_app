@@ -45,6 +45,7 @@ class PricingMetadata:
 
     source_sarvam: str = "https://www.sarvam.ai/api-pricing (2026-11-26)"
     source_openrouter: str = "https://openrouter.ai/api/v1/models (2026-11-26)"
+    source_groq: str = "https://console.groq.com/docs/openai (2026-11-28)"
     usd_inr_rate: float = 85.0
     # Sarvam STT: ₹30 / hour (streaming + REST) -> ₹0.008333 / sec
     sarvam_stt_inr_per_hour: float = 30.0
@@ -55,8 +56,14 @@ class PricingMetadata:
     elevenlabs_tts_usd_per_1k_chars: float = 0.18
 
 
-# (input_usd_per_1m_tokens, output_usd_per_1m_tokens) — verified 2026-11-26 via OpenRouter /models
+# (input_usd_per_1m_tokens, output_usd_per_1m_tokens) — verified 2026-11-26/28 via provider APIs
 LLM_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
+    # Groq — rates from https://console.groq.com/docs/openai (2026-11-28)
+    # qwen/qwen3.8-27b: free tier / preview — treat as $0 during preview; update when GA
+    "qwen/qwen3.8-27b": (0.0, 0.0),
+    "openai/gpt-oss-20b": (0.0, 0.0),  # Groq preview pricing
+    "openai/gpt-oss-120b": (0.0, 0.0),  # Groq preview pricing
+    # OpenRouter — verified 2026-11-26
     "google/gemini-3.5-flash-lite": (0.30, 2.50),
     "google/gemini-3.5-flash": (1.50, 9.00),
     "deepseek/deepseek-v4.1-flash": (0.0507, 0.2028),
@@ -110,8 +117,15 @@ class AgentSettings(BaseSettings):
     sarvam_tts_model_en: str = Field("bulbul:v3", alias="SARVAM_TTS_MODEL_EN")
     sarvam_tts_speaker_en: str = Field("pooja", alias="SARVAM_TTS_SPEAKER_EN")
 
-    # ── OpenRouter ───────────────────────────────────────────────────────
-    openrouter_api_key: str = Field(..., alias="OPENROUTER_API_KEY")
+    # ── Groq (primary LLM — OpenAI-compatible, no livekit-plugins-groq pkg) ─
+    groq_api_key: str | None = Field(None, alias="GROQ_API_KEY")
+    groq_primary_model: str = Field("qwen/qwen3.8-27b", alias="GROQ_PRIMARY_MODEL")
+    groq_secondary_model: str = Field("openai/gpt-oss-20b", alias="GROQ_SECONDARY_MODEL")
+    groq_enabled: bool = Field(True, alias="GROQ_ENABLED")
+
+    # ── OpenRouter (disabled until credits restored) ──────────────────────
+    openrouter_enabled: bool = Field(False, alias="OPENROUTER_ENABLED")
+    openrouter_api_key: str | None = Field(None, alias="OPENROUTER_API_KEY")
     openrouter_fast_model: str = Field(
         "google/gemini-3.5-flash-lite", alias="OPENROUTER_FAST_MODEL"
     )
@@ -123,12 +137,28 @@ class AgentSettings(BaseSettings):
     )
     openrouter_reasoning_effort: str = Field("minimal", alias="OPENROUTER_REASONING_EFFORT")
 
+    # ── Google AI Studio / Gemini (off by default — free tier trains on data) ─
+    gemini_api_key: str | None = Field(None, alias="GEMINI_API_KEY")
+    gemini_enabled: bool = Field(False, alias="GEMINI_ENABLED")
+    gemini_model: str = Field("gemini-2.0-flash", alias="GEMINI_MODEL")
+
+    # ── LLM generation limits ─────────────────────────────────────────────
+    llm_max_tokens: int = Field(120, alias="LLM_MAX_TOKENS")
+    llm_max_history_turns: int = Field(6, alias="LLM_MAX_HISTORY_TURNS")
+    circuit_breaker_cooldown_sec: float = Field(300.0, alias="CIRCUIT_BREAKER_COOLDOWN_SEC")
+
     # ── ElevenLabs (optional STT/TTS fallback) ──────────────────────────
     elevenlabs_api_key: str | None = Field(None, alias="ELEVENLABS_API_KEY")
     elevenlabs_tts_voice_id: str = Field("hpp4J3VqNfWAUOO0d1Us", alias="ELEVENLABS_TTS_VOICE_ID")
 
     # ── Embedding ────────────────────────────────────────────────────────
     embedding_backend: str = Field("local", alias="EMBEDDING_BACKEND")
+
+    # ── Sarvam cost control ───────────────────────────────────────────────
+    tts_chars_per_session_cap: int = Field(2000, alias="TTS_CHARS_PER_SESSION_CAP")
+    demo_mode: bool = Field(False, alias="DEMO_MODE")
+    demo_voice_minutes_cap: float = Field(3.0, alias="DEMO_VOICE_MINUTES_CAP")
+    mock_providers: bool = Field(False, alias="MOCK_PROVIDERS")
 
     # ── Budget & Session Guard ───────────────────────────────────────────
     daily_voice_minutes_cap: float = Field(30.0, alias="DAILY_VOICE_MINUTES_CAP")

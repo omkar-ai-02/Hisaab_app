@@ -51,8 +51,12 @@ async def check_budget(ctx: UserContext) -> float:
             "Kripya thodi der baad dobara koshish karein.",
         )
 
+    effective_cap = (
+        settings.demo_voice_minutes_cap if settings.demo_mode else settings.daily_voice_minutes_cap
+    )
+
     if ctx.is_console:
-        return settings.daily_voice_minutes_cap
+        return effective_cap
 
     client = await ctx.get_client()
     result = (
@@ -84,9 +88,9 @@ async def check_budget(ctx: UserContext) -> float:
                 )
                 used = 0.0
 
-    remaining = max(0.0, settings.daily_voice_minutes_cap - used)
+    remaining = max(0.0, effective_cap - used)
     if remaining <= 0.0:
-        cap_str = f"{settings.daily_voice_minutes_cap:.0f}"
+        cap_str = f"{effective_cap:.0f}"
         raise BudgetExceededError(
             "DAILY_LIMIT",
             f"Aaj ka {cap_str} minute ka voice limit poora ho gaya hai. Kripya kal phir aayein.",

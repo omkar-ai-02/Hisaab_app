@@ -52,14 +52,12 @@ def resolve_employer(
     # Find best match using token_sort_ratio (handles word order differences)
     best_score = 0.0
     best_id = None
-    best_candidate_name = None
 
     for eid, cname in flat:
         score = fuzz.token_sort_ratio(spoken_lower, cname.lower())
         if score > best_score:
             best_score = score
             best_id = eid
-            best_candidate_name = cname
 
     if best_score < threshold or best_id is None:
         logger.info(

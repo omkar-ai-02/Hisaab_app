@@ -1,5 +1,6 @@
 # ════════════════════════════════════════════════════════════════════════════
-# Hisaab Agent — Dockerfile (multi-stage)
+# Hisaab Agent — Dockerfile (multi-stage, context: services/agent)
+# Compatible with `lk agent create`, `lk agent deploy`, and `docker compose`.
 # ════════════════════════════════════════════════════════════════════════════
 
 FROM python:3.13-slim AS builder
@@ -10,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc libgomp1 curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY services/agent/requirements.txt .
+COPY requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
@@ -24,9 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /install /usr/local
-COPY services/agent/agent ./agent
-COPY packages/shared ./packages/shared
-COPY kb ./kb
+COPY agent ./agent
 
 RUN useradd -m -u 1001 hisaab && chown -R hisaab /app
 USER hisaab
@@ -36,6 +35,5 @@ RUN mkdir -p /home/hisaab/.cache/fastembed
 
 ENV PYTHONUNBUFFERED=1
 
-# In production: lk agent deploy handles execution.
-# For local dev via docker-compose:
-CMD ["python", "-m", "agent.worker", "dev"]
+# Production worker entrypoint for LiveKit Cloud (`lk agent create` / `deploy`)
+CMD ["python", "-m", "agent.worker", "start"]

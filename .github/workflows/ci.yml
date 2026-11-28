@@ -62,7 +62,9 @@ jobs:
     name: Agent Unit Tests
     runs-on: ubuntu-latest
     env:
-      OPENROUTER_API_KEY: test_key
+      GROQ_API_KEY: test_key
+      GROQ_ENABLED: "true"
+      OPENROUTER_ENABLED: "false"
       SARVAM_API_KEY: test_key
       LIVEKIT_URL: wss://test.livekit.cloud
       LIVEKIT_API_KEY: test_key
@@ -117,4 +119,4 @@ jobs:
       - name: Build API image
         run: docker build -f services/api/Dockerfile . -t hisaab-api:ci
       - name: Build Agent image
-        run: docker build -f services/agent/Dockerfile . -t hisaab-agent:ci
+        run: docker build services/agent -t hisaab-agent:ci
