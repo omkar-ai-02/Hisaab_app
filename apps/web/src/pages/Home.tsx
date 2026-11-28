@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import DraftConfirmCard from '../components/DraftConfirmCard'
 import { usePrewarm } from '../hooks/usePrewarm'
 import { useVoice } from '../hooks/useVoice'
 import { supabase } from '../lib/supabase'
@@ -137,6 +138,18 @@ export default function Home() {
           </div>
         )}
 
+        {/* Live Draft Confirmation Card (Voice OR Tap) */}
+        {voice.activeDraft && (
+          <DraftConfirmCard
+            draft={voice.activeDraft}
+            busy={voice.draftBusy}
+            error={voice.draftError}
+            onConfirm={voice.confirmActiveDraft}
+            onCancel={voice.cancelActiveDraft}
+            onEditSave={voice.editActiveDraft}
+          />
+        )}
+
         {/* Live Captions */}
         <div className="w-full bg-white/90 rounded-2xl p-4 shadow-sm min-h-[112px] max-h-48 overflow-y-auto space-y-2">
           {voice.captions.length === 0 ? (
@@ -168,14 +181,14 @@ export default function Home() {
           { icon: '🏛️', label: 'schemes.title', path: '/schemes' },
           { icon: '⚙️', label: 'settings.title', path: '/settings' },
         ].map(({ icon, label, path }) => (
-          <a
+          <Link
             key={path}
-            href={path}
+            to={path}
             className="flex flex-col items-center gap-1 tap-target text-brand-navy/60"
           >
             <span className="text-2xl">{icon}</span>
             <span className="text-xs devanagari">{t(label)}</span>
-          </a>
+          </Link>
         ))}
       </div>
     </div>

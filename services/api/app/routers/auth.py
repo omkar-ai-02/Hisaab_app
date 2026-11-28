@@ -142,6 +142,8 @@ async def delete_account(auth_data: dict = Depends(verify_supabase_jwt)):
     supabase = get_supabase_admin()
     user_id = str(user.id)
     for table in [
+        "ledger_events",
+        "latency_metrics",
         "conversations",
         "documents",
         "reminders",
@@ -153,3 +155,40 @@ async def delete_account(auth_data: dict = Depends(verify_supabase_jwt)):
     supabase.table("profiles").delete().eq("id", user_id).execute()
     supabase.auth.admin.delete_user(user_id)
     return None
+
+
+class UserSettingsPatch(BaseModel):
+    transcript_consent: bool | None = None
+    language: str | None = Field(default=None, pattern="^(hi|mr|en|hi-mix)$")
+
+
+@router.get("/settings")
+async def get_user_settings(auth_data: dict = Depends(verify_supabase_jwt)):
+    """Read profile privacy/language settings under user JWT."""
+    user = auth_data["user"]
+    client = create_client(settings.supabase_url, settings.supabase_anon_key)
+    client.postgrest.auth(auth_data["jwt"])
+    res = (
+        client.table("profiles")
+        .select("id, name, language, transcript_consent")
+        .eq("id", str(user.id))
+        .maybe_single()
+        .execute()
+    )
+    return res.data or {"id": str(user.id), "language": "hi", "transcript_consent": False}
+
+
+@router.patch("/settings")
+async def update_user_settings(
+    body: UserSettingsPatch,
+    auth_data: dict = Depends(verify_supabase_jwt),
+):
+    """Update transcript_consent or language under user JWT."""
+    user = auth_data["user"]
+    payload = body.model_dump(exclude_none=True)
+    if not payload:
+        return await get_user_settings(auth_data)
+    client = create_client(settings.supabase_url, settings.supabase_anon_key)
+    client.postgrest.auth(auth_data["jwt"])
+    res = client.table("profiles").update(payload).eq("id", str(user.id)).execute()
+    return (res.data or [payload])[0]

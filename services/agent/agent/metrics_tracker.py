@@ -182,6 +182,7 @@ class SessionMetricsTracker:
                 "estimated_total_cost_usd": round(turn_total, 8),
                 "stt_provider": t.stt_provider,
                 "llm_provider": t.llm_provider,
+                "llm_model": t.llm_model,
                 "tts_provider": t.tts_provider,
                 "transcript_consent": self.transcript_consent,
             }

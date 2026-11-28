@@ -391,3 +391,156 @@ class TestHTTPEndpoints:
                 assert len(r4.json()["token"]) > 50
         finally:
             app.dependency_overrides.clear()
+
+    def test_phase3_draft_confirm_dues_events_and_settings(self):
+        """Phase 3: /drafts/{id}/confirm, /dues/by-employer, /entries/{id}/events, /settings."""
+        import uuid
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+        from app.routers.auth import verify_supabase_jwt
+        from app.routers.ledger import get_user_supabase
+
+        user_id = str(uuid.uuid4())
+        emp_id = str(uuid.uuid4())
+        draft_id = str(uuid.uuid4())
+
+        mock_client = MagicMock()
+
+        def rpc_side_effect(fn_name, params=None):
+            chain = MagicMock()
+            if fn_name == "confirm_draft":
+                chain.execute.return_value = SimpleNamespace(
+                    data=[
+                        {
+                            "id": draft_id,
+                            "user_id": user_id,
+                            "employer_id": emp_id,
+                            "work_date": "2026-11-29",
+                            "entry_type": "work",
+                            "hours": 4.0,
+                            "days": None,
+                            "amount_earned": 2000.0,
+                            "amount_paid": 0.0,
+                            "notes": None,
+                            "status": "confirmed",
+                            "is_confirmed": True,
+                            "created_at": "2026-11-29T10:00:00Z",
+                            "updated_at": "2026-11-29T10:00:00Z",
+                        }
+                    ]
+                )
+            elif fn_name == "compute_dues":
+                chain.execute.return_value = SimpleNamespace(
+                    data=[
+                        {
+                            "employer_id": emp_id,
+                            "employer_name": "Sharma madam",
+                            "total_earned": 2000.0,
+                            "total_paid": 0.0,
+                            "total_pending": 2000.0,
+                            "oldest_unpaid_date": "2026-11-29",
+                            "entry_count": 1,
+                        }
+                    ]
+                )
+            else:
+                chain.execute.return_value = SimpleNamespace(data=[])
+            return chain
+
+        mock_client.rpc.side_effect = rpc_side_effect
+
+        # Configure table queries for events and profile settings
+        def table_side_effect(name):
+            t_mock = MagicMock()
+            if name == "ledger_events":
+                q = MagicMock()
+                q.select.return_value = q
+                q.eq.return_value = q
+                q.order.return_value = q
+                q.execute.return_value = SimpleNamespace(
+                    data=[
+                        {
+                            "id": str(uuid.uuid4()),
+                            "ledger_entry_id": draft_id,
+                            "user_id": user_id,
+                            "event_type": "confirmed",
+                            "actor": "tap",
+                            "source": "tap",
+                            "payload": {},
+                            "created_at": "2026-11-29T10:01:00Z",
+                        }
+                    ]
+                )
+                return q
+            if name == "profiles":
+                q = MagicMock()
+                q.select.return_value = q
+                q.update.return_value = q
+                q.eq.return_value = q
+                single_q = MagicMock()
+                single_q.execute.return_value = SimpleNamespace(
+                    data={
+                        "id": user_id,
+                        "language": "mr",
+                        "transcript_consent": False,
+                    }
+                )
+                q.maybe_single.return_value = single_q
+                q.execute.return_value = SimpleNamespace(
+                    data=[
+                        {
+                            "id": user_id,
+                            "language": "mr",
+                            "transcript_consent": False,
+                        }
+                    ]
+                )
+                return q
+            return t_mock
+
+        mock_client.table.side_effect = table_side_effect
+
+        app.dependency_overrides[verify_supabase_jwt] = lambda: {
+            "user": SimpleNamespace(id=user_id, email="worker@example.com"),
+            "jwt": "fake.supabase.jwt",
+        }
+        app.dependency_overrides[get_user_supabase] = lambda: (mock_client, user_id)
+
+        from unittest.mock import patch
+
+        try:
+            with (
+                patch("app.routers.auth.create_client", return_value=mock_client),
+                TestClient(app) as client,
+            ):
+                c_resp = client.post(
+                    f"/api/ledger/drafts/{draft_id}/confirm", json={"source": "tap"}
+                )
+                assert c_resp.status_code == 200
+                assert c_resp.json()["status"] == "confirmed"
+
+                d_resp = client.get("/api/ledger/dues/by-employer")
+                assert d_resp.status_code == 200
+                assert len(d_resp.json()) == 1
+                assert d_resp.json()[0]["total_pending"] == 2000.0
+
+                e_resp = client.get(f"/api/ledger/entries/{draft_id}/events")
+                assert e_resp.status_code == 200
+                assert e_resp.json()[0]["event_type"] == "confirmed"
+
+                s_get = client.get("/api/auth/settings")
+                assert s_get.status_code == 200
+                assert s_get.json()["transcript_consent"] is False
+
+                s_patch = client.patch(
+                    "/api/auth/settings",
+                    json={"language": "mr", "transcript_consent": False},
+                )
+                assert s_patch.status_code == 200
+                assert s_patch.json()["language"] == "mr"
+        finally:
+            app.dependency_overrides.clear()

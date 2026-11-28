@@ -1,73 +1,56 @@
 # Hisaab — 60-Second Recruiter Demo Script
 
-> Run this after completing Phase 3+ to show the full voice-to-ledger flow.
+> Updated for **Phase 3 (Hard-Gated Voice Ledger + Mobile UI)**.
 
 ---
 
 ## Setup (before demo)
 
-1. `make dev-web` → Vite running at http://localhost:3000
-2. `make dev-agent` → agent connected to LiveKit Cloud
-3. `make dev-api` → FastAPI at http://localhost:8000
-4. Load seed data: `make seed-db`
-5. Open http://localhost:3000 in Chrome on mobile or mobile emulator
-6. Log in as the demo user
+1. Open the deployed Vercel app on a phone (or `http://localhost:3000` locally)
+2. Ensure LiveKit Cloud agent is deployed (`lk agent status`) and FastAPI on Render is warm
+3. Log in with your test worker account and confirm consent on `/consent`
 
 ---
 
 ## Demo Flow (60 seconds)
 
 ### 00s — Context
-> "Hisaab is a voice-first wage ledger for India's 450 million informal workers.
-> Most can't read or type easily. Speaking is the only practical interface.
-> I'm going to show a domestic worker logging her wages in Hindi."
+> "Hisaab is a voice-first wage ledger for India's informal workers.
+> Speaking in Hindi or Marathi is the primary interface — and the LLM never touches arithmetic or database writes directly."
 
-### 05s — Log a wage entry (voice)
-Press the mic button and say (in Hindi):
-> *"Aaj Sharma madam ke yahan 4 ghante kaam kiya, dhai hazaar rupaye milne chahiye."*
-
-Expected:
-- Agent extracts: employer=Sharma Madam, hours=4, amount_earned=2500
-- Reads back: "Sharma madam ke liye aaj 4 ghante, ₹2,500 — kya sahi hai?"
-- A confirmation card appears on screen
-
-### 20s — Confirm
-Say *"Haan"* or tap the "Yes" card
+### 05s — Log a wage entry in Hindi (voice)
+Tap the saffron mic button and say (in Hindi):
+> *"Aaj Sharma madam ke yahan 4 ghante kaam kiya, 500 rupaye"*
 
 Expected:
-- Entry saved as `confirmed`
-- Card updates to show pending balance
+- Agent resolves `"aaj"` in `Asia/Kolkata`, normalises `500`, matches `"Sharma madam"` (>=90% score), and stores a 10-minute `draft` row
+- Agent reads back cleanly: *"शर्मा मैडम के लिए आज, 4 घंटे, ₹500 दर्ज कर रही हूँ। क्या यह सही है?"*
+- A **Confirm / Edit / Cancel** card appears live on screen over LiveKit data packets
 
-### 25s — Query dues
+### 18s — Voice correction + Tap Confirm
 Say:
-> *"Sharma madam ke yahan is mahine kitna baaki hai?"*
+> *"Nahi, 600 rupaye likho"*
+Then tap **CONFIRM** (`✓`) on the on-screen card (or say *"Haan"*):
 
 Expected:
-- Agent queries SQL (not LLM): "Sharma madam ne is mahine ₹7,500 mein se ₹5,000 diye. ₹2,500 baaki hain."
+- Draft updates to `₹600`
+- Tapping **CONFIRM** calls `confirm_draft` RPC under user JWT (`source="tap"`), locks the confirmed row with a trigger, and records an append-only `ledger_events` audit entry
 
-### 35s — Draft a WhatsApp reminder
-Say:
-> *"Sharma madam ko reminder bhejein"*
-
-Expected:
-- Reminder preview screen appears
-- WhatsApp deeplink button visible
-- Tap to open wa.me link with pre-filled message
-
-### 45s — Check scheme eligibility
-Navigate to Schemes tab, tap the voice button and say:
-> *"Meri umar 32 saal hai, main Delhi mein kaam karti hoon, construction mein"*
+### 30s — Query dues in Marathi (spoken SQL truth)
+Say (in Marathi):
+> *"शर्मा मॅडमकडे एकूण किती बाकी आहे?"*
 
 Expected:
-- Agent asks follow-up: "Kya aapke paas e-Shram card hai?"
-- After Q&A: lists BOCW welfare board, PM-SYM with source citations
+- Agent runs SQL `compute_dues()` (`NUMERIC` exact, never LLM math) and speaks the updated balance
+
+### 42s — Open `/ledger` & `/settings`
+- Tap **Ledger (`📋`)** -> show per-employer dues card, monthly summary, tap **Sharma madam** -> show entry history + **Audit trail (`🕒`)**
+- Tap **Settings (`⚙️`)** -> show language toggle + 30-day **Save voice transcripts** opt-in toggle + **Delete my data**
 
 ### 55s — Wrap
-> "All of this runs on free tiers — LiveKit Cloud, Supabase, OpenRouter.
-> The agent never stores its own keys. RLS in Postgres means users can only
-> see their own data, even if the agent is compromised."
+> "Every number is verified against the user's transcript and computed in Postgres `NUMERIC` under Row-Level Security. Even the agent worker never holds `SUPABASE_SERVICE_KEY`."
 
 ---
 
 ## Fallback (if voice fails)
-The UI degrades to a text input — demo continues without voice.
+If the worker cancels or edits manually, every confirmed entry can be viewed, edited, or soft-deleted directly in `/ledger` with full audit logging.

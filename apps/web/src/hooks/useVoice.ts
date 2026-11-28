@@ -8,6 +8,12 @@ import {
   Track,
   TranscriptionSegment,
 } from 'livekit-client'
+import { confirmDraftEntry, softDeleteEntry, updateEntry } from '../lib/api'
+import {
+  DraftData,
+  parseDraftDataMessage,
+  reduceDraftCard,
+} from '../lib/ledgerFormat'
 import { supabase } from '../lib/supabase'
 import {
   AGENT_JOIN_TIMEOUT_MS,
@@ -34,9 +40,21 @@ export interface UseVoiceResult {
   audioLevel: number
   isMicEnabled: boolean
   captions: CaptionItem[]
+  activeDraft: DraftData | null
+  draftBusy: boolean
+  draftError: string | null
   startVoice: (language?: string) => Promise<void>
   prewarmVoice: (language?: string) => Promise<void>
   stopVoice: () => Promise<void>
+  confirmActiveDraft: () => Promise<void>
+  cancelActiveDraft: () => Promise<void>
+  editActiveDraft: (patch: {
+    work_date?: string
+    hours?: number | null
+    days?: number | null
+    amount?: number
+  }) => Promise<void>
+  clearDraft: () => void
 }
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
@@ -76,6 +94,9 @@ export function useVoice(): UseVoiceResult {
   const [audioLevel, setAudioLevel] = useState(0)
   const [isMicEnabled, setIsMicEnabled] = useState(false)
   const [captions, setCaptions] = useState<CaptionItem[]>([])
+  const [activeDraft, setActiveDraft] = useState<DraftData | null>(null)
+  const [draftBusy, setDraftBusy] = useState(false)
+  const [draftError, setDraftError] = useState<string | null>(null)
 
   const roomRef = useRef<Room | null>(null)
   const audioElementsRef = useRef<HTMLAudioElement[]>([])
@@ -269,6 +290,17 @@ export function useVoice(): UseVoiceResult {
         },
       )
 
+      room.on(
+        RoomEvent.DataReceived,
+        (payload: Uint8Array, _participant?: Participant, _kind?: unknown, topic?: string) => {
+          if (topic && topic !== 'hisaab.draft') return
+          const msg = parseDraftDataMessage(payload)
+          if (!msg) return
+          setActiveDraft((prev) => reduceDraftCard(prev, msg))
+          setDraftError(null)
+        },
+      )
+
       room.on(RoomEvent.Disconnected, () => {
         if (manualStopRef.current) {
           dispatch({ type: 'DISCONNECTED' })
@@ -347,14 +379,91 @@ export function useVoice(): UseVoiceResult {
     dispatch({ type: 'DISCONNECTED' })
   }, [cleanupRoom, dispatch])
 
+  const clearDraft = useCallback(() => {
+    setActiveDraft(null)
+    setDraftError(null)
+  }, [])
+
+  const confirmActiveDraft = useCallback(async () => {
+    if (!activeDraft) return
+    setDraftBusy(true)
+    setDraftError(null)
+    try {
+      await confirmDraftEntry(activeDraft.draft_id)
+      setActiveDraft(null)
+    } catch (err) {
+      setDraftError(err instanceof Error ? err.message : 'Failed to confirm')
+    } finally {
+      setDraftBusy(false)
+    }
+  }, [activeDraft])
+
+  const cancelActiveDraft = useCallback(async () => {
+    if (!activeDraft) return
+    setDraftBusy(true)
+    setDraftError(null)
+    try {
+      await softDeleteEntry(activeDraft.draft_id)
+      setActiveDraft(null)
+    } catch (err) {
+      setDraftError(err instanceof Error ? err.message : 'Failed to cancel')
+    } finally {
+      setDraftBusy(false)
+    }
+  }, [activeDraft])
+
+  const editActiveDraft = useCallback(
+    async (patch: {
+      work_date?: string
+      hours?: number | null
+      days?: number | null
+      amount?: number
+    }) => {
+      if (!activeDraft) return
+      setDraftBusy(true)
+      setDraftError(null)
+      try {
+        const updated = await updateEntry(activeDraft.draft_id, {
+          work_date: patch.work_date,
+          hours: patch.hours,
+          days: patch.days,
+          ...(patch.amount !== undefined ? { amount_earned: patch.amount } : {}),
+        })
+        setActiveDraft((prev) =>
+          prev
+            ? {
+                ...prev,
+                work_date: updated.work_date,
+                hours: updated.hours,
+                days: updated.days,
+                amount: updated.amount_earned,
+              }
+            : null,
+        )
+      } catch (err) {
+        setDraftError(err instanceof Error ? err.message : 'Failed to update draft')
+      } finally {
+        setDraftBusy(false)
+      }
+    },
+    [activeDraft],
+  )
+
   return {
     state: ctx.state,
     errorCode: ctx.errorCode,
     audioLevel,
     isMicEnabled,
     captions,
+    activeDraft,
+    draftBusy,
+    draftError,
     startVoice,
     prewarmVoice,
     stopVoice,
+    confirmActiveDraft,
+    cancelActiveDraft,
+    editActiveDraft,
+    clearDraft,
   }
 }

@@ -130,14 +130,13 @@ def build_stt(
     language: str | Language = "hi",
     *,
     vad_instance: vad.VAD | None = None,
+    keyterms: list[str] | None = None,
 ) -> tuple[stt.FallbackAdapter, Any]:
     """
     Build STT FallbackAdapter according to `settings.stt_endpointing_mode`:
       - "sarvam_vad": Sarvam STTRealtime (server-side endpointing="vad") -> REST/WS fallback
       - "silero_dynamic": Sarvam STT streaming paired with Silero VAD
-    Plus ElevenLabs STT fallback when ELEVENLABS_API_KEY is configured.
-
-    When MOCK_PROVIDERS=true, returns a MockSTT that emits canned Hindi utterances.
+    Passes up to 10 employer keyterms (<=64 chars each) to `saaras:v4` STTRealtime.
     """
     if settings.mock_providers:
         mock = make_mock_stt()
@@ -146,6 +145,9 @@ def build_stt(
 
     bcp = to_bcp47(language)
     providers: list[stt.STT] = []
+    clean_keyterms: list[str] | None = None
+    if keyterms and "v4" in settings.sarvam_stt_model:
+        clean_keyterms = [k.strip()[:64] for k in keyterms if k and k.strip()][:10] or None
 
     if settings.stt_endpointing_mode == "silero_dynamic":
         primary: sarvam.STTRealtime | sarvam.STT = sarvam.STT(
@@ -162,6 +164,7 @@ def build_stt(
             mode=settings.sarvam_stt_mode,
             endpointing="vad",
             stream_type="balanced",
+            keyterms=clean_keyterms,
             api_key=settings.sarvam_api_key,
         )
         providers.append(primary)
@@ -225,12 +228,13 @@ def build_tts(
 
 
 def _build_groq_llm(settings: AgentSettings, model: str) -> openai.LLM:
-    """Return an openai.LLM pointed at Groq's OpenAI endpoint with low reasoning latency."""
+    """Return an openai.LLM pointed at Groq with zero client retries (immediate 429 failover)."""
     kwargs: dict[str, Any] = {
         "model": model,
         "api_key": settings.groq_api_key or "",
         "base_url": GROQ_BASE_URL,
         "max_completion_tokens": settings.llm_max_tokens,
+        "max_retries": 0,
     }
     lower = model.lower()
     if "qwen3" in lower:
@@ -238,6 +242,25 @@ def _build_groq_llm(settings: AgentSettings, model: str) -> openai.LLM:
     elif "gpt-oss" in lower:
         kwargs["reasoning_effort"] = "low"
     return openai.LLM(**kwargs)
+
+
+def attach_circuit_breaker(adapter: llm.FallbackAdapter, provider_ids: list[str]) -> None:
+    """Wire FallbackAdapter availability events into the process-wide circuit breaker."""
+
+    def _on_llm_availability(ev: Any) -> None:
+        ev_model = getattr(getattr(ev, "llm", None), "model", None)
+        matched_id = next(
+            (pid for pid in provider_ids if ev_model and pid.endswith(ev_model)),
+            None,
+        )
+        if not matched_id:
+            return
+        if getattr(ev, "available", True):
+            cb.record_success(matched_id)
+        else:
+            cb.record_failure(matched_id)
+
+    adapter.on("llm_availability_changed", _on_llm_availability)
 
 
 def build_llm(settings: AgentSettings) -> tuple[llm.FallbackAdapter, list[str]]:
@@ -360,7 +383,9 @@ def build_llm(settings: AgentSettings) -> tuple[llm.FallbackAdapter, list[str]]:
     provider_ids = [pid for pid, _ in healthy]
     providers = [pobj for _, pobj in healthy]
     logger.info("LLM chain | active order: %s", provider_ids)
-    return build_llm_fallback(providers), provider_ids
+    adapter = build_llm_fallback(providers)
+    attach_circuit_breaker(adapter, provider_ids)
+    return adapter, provider_ids
 
 
 def build_pipeline(
@@ -368,9 +393,12 @@ def build_pipeline(
     language: str | Language = "hi",
     *,
     vad_instance: vad.VAD | None = None,
+    keyterms: list[str] | None = None,
 ) -> PipelineComponents:
     """Build complete STT/LLM/TTS FallbackAdapter bundle from AgentSettings."""
-    stt_adapter, primary_stt = build_stt(settings, language, vad_instance=vad_instance)
+    stt_adapter, primary_stt = build_stt(
+        settings, language, vad_instance=vad_instance, keyterms=keyterms
+    )
     tts_adapter, primary_tts, tts_model = build_tts(settings, language)
     llm_adapter, provider_ids = build_llm(settings)
 

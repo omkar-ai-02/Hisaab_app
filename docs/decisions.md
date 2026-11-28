@@ -209,7 +209,11 @@
   - `qwen/qwen3.8-27b`: **3/3 tool calls succeeded** (`0.954s` hi, `0.930s` mr, `0.854s` hinglish). Streaming TTFT dropped from `1.260s` (default) to **`0.860s`** with `reasoning_effort="none"`.
   - `openai/gpt-oss-20b`: 2/3 tool calls succeeded (failed tool call on Marathi; `TTFT=0.917s`, total `1.018s` with `reasoning_effort="low"`).
   - `openai/gpt-oss-120b`: 1/3 tool calls succeeded (`HTTP 400` malformed tool JSON on Hindi; skipped tool on Marathi).
-- Account rate limits observed in headers: `1000 req/min`, `8000 tokens/min`.
+- Account rate limits observed in headers (shared across ALL users): **`1,000 requests/day`**, **`8,000 tokens/minute`** (TPM).
+  - **Demo capacity math**: With our strict `<= 1,500` prompt+tool tokens/turn budget (`1` LLM call per turn, max `6` turns history) and `<= 120` output tokens (`~1,200–1,600` total tokens/turn):
+    - **Throughput**: `8,000 TPM` supports ~`5–6` turns/minute across all active users (about `2` concurrent natural-paced voice callers before hitting 429).
+    - **Daily capacity**: `1,000 req/day` supports ~`120–160` full `6–8` turn conversations/day on primary Groq alone, before falling back to `openai/gpt-oss-20b` (`1,000 req/day` separate model bucket) and `sarvam-105b-conversations`.
+  - **429 handling**: Groq `openai.LLM` runs with `max_retries=0` and `FallbackAdapter(max_retry_per_llm=0)` so HTTP 429 fails over immediately (no exponential backoff delay) and opens the 300s circuit breaker for that model.
 
 **Decision:**
 - Fallback chain: `groq:qwen/qwen3.8-27b` (`reasoning_effort="none"`) -> `groq:openai/gpt-oss-20b` (`reasoning_effort="low"`) -> `sarvam-105b-conversations` (`SARVAM_LLM_ENABLED=true` in production).
@@ -224,3 +228,31 @@
 - **Sarvam STT keepalive silence verified** (`livekit/plugins/sarvam/stt_streaming.py`): `STTRealtime` tracks billed duration on its audio clock (`_audio_duration_collector.push`). When input audio stops (muted), it sends only a 50ms silence chunk every `KEEPALIVE_INTERVAL_S = 30.0s` (`~0.1s/min`) to avoid Sarvam's 60s `inactivity_timeout`. Unmuted browser mics still stream ambient frames unless gated, so idle timeouts (`30s` initial / `60s` post-speech), `TTS_CHARS_PER_SESSION_CAP=2000`, and `DEMO_MODE` (`3.0` min cap) protect credits.
 - **Pre-generated WAV cache**: 27 static phrases (`9` keys × `hi`/`mr`/`en`, `1,688` chars one-time) saved to `services/agent/agent/audio_cache/` via `scripts/generate_cached_audio.py` and played via `session.say(text, audio=...)` with zero runtime Sarvam TTS cost.
 - **Offline test mode (`MOCK_PROVIDERS=true`)**: `services/agent/agent/mock_providers.py` stubs STT, TTS (50ms silence), and LLM (`log_wage_entry` canned call) so tests run with zero paid API calls.
+
+---
+
+## 14. Phase 3 Domain Model, Hard Gates & Eval Selection (2026-11-29)
+
+### Domain Model & Precision (`008_domain_model.sql`)
+- **Entry types**: `ledger_entries.entry_type` supports `work`, `payment`, `opening_balance`, and `adjustment` (signed: positive or negative). `opening_balance` captures pre-existing dues before onboarding; `"abhi tak X baaki hai"` is treated as a total balance claim, never today's pay, triggering a deterministic mismatch check against SQL dues and offering a signed `adjustment`.
+- **Precision & Timezone**: Python uses `Decimal` exclusively (no `float` math on money), Postgres uses `NUMERIC(10, 2)`, and all relative/period dates (`aaj`, `kal`, `this_month`, `last_month`) resolve in `Asia/Kolkata`.
+- **CTE `compute_dues`**: Aggregates `confirmed_entries` (`work`/`opening_balance`/`adjustment` minus `payment` rows) separately from the legacy `payments` table via CTEs to avoid Cartesian inflation.
+- **Draft-before-Confirm + Append-Only Audit**: Voice writes only insert a 10-minute `draft` (`status='draft'`, `expires_at`). Confirmation runs exclusively through `confirm_draft(p_draft_id, p_source)` (`SECURITY INVOKER`, idempotent), activating `pending` new employers upon confirm. `guard_confirmed_ledger_entry` blocks direct SQL updates to confirmed amounts/dates outside RPCs, and `ledger_events` revokes `UPDATE`/`DELETE`/`TRUNCATE` from `authenticated` so every mutation is append-only.
+- **Privacy (`transcript_consent`)**: `profiles.transcript_consent` (default `true`, toggleable in `/settings`) controls saving conversation transcript JSONB; amounts/dates/ledger rows always persist regardless.
+
+### Hard Gates & Token Discipline (`services/agent/agent/tools.py`)
+- **Single-LLM-call turns**: Every `@function_tool` speaks a deterministic Indian-grouped readback via `ctx.session.say(...)` and returns `llm.ToolResult(..., reply_required=False)`.
+- **Strict grounding**:
+  - `confirm_entry` accepts no amounts and verifies the latest user transcript matches the `hi`/`mr`/`en`/Hinglish affirmative lexicon with zero negation and zero numbers.
+  - `propose_entry` / `correct_draft` verify every numeric argument against `extract_all_numbers(last_user_transcript)` (`NUMBER_MISMATCH` if hallucinated).
+  - Employer resolution uses tiered `rapidfuzz` (`>=90` auto, `70-89` disambiguate honorific ties, `<70` provisional `pending` employer).
+- **Prompt budget**: Compact prompt + top 10 employer names (`UNTRUSTED DATA ONLY`) + 6 tool schemas measure `< 1,310` prompt tokens total (~`5–6` turns/min shared across users on Groq's `8,000 TPM`, ~`120–160` full conversations/day on `1,000 req/day`).
+
+### Live 54-Utterance Eval Decision (`docs/eval-results.md`)
+| Model | Tool Acc | Field Exact | Amount Acc | Adversarial Gate | p50 / p95 | Prompt Tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| `qwen/qwen3.8-27b` | 91% | **76%** | **89%** | **100%** | 346ms / 593ms | 1304 |
+| `openai/gpt-oss-20b` | 87% | 61% | 75% | 100% | 467ms / 618ms | **713** |
+| `sarvam-105b-conversations` | **96%** | 70% | 86% | **100%** | **178ms / 241ms** | 1121 |
+
+- **Selected production chain**: Keep `groq:qwen/qwen3.8-27b` (`reasoning_effort="none"`) first on Groq (highest field/amount accuracy), `groq:openai/gpt-oss-20b` second on Groq, and `sarvam-105b-conversations` third (`96%` tool accuracy and `178ms` p50 when Groq hits rate limits). All 3 models passed **100%** of the `8` adversarial gate traps because Python gates rejected hallucinated numbers and false confirmations deterministically.

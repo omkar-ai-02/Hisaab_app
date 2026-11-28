@@ -164,6 +164,7 @@ make test-unit  # number parser + fuzzy match only
 | `VITE_SUPABASE_ANON_KEY` | Vercel | Public anon key |
 | `VITE_LIVEKIT_URL` | Vercel | LiveKit URL |
 | `VITE_API_URL` | Vercel | FastAPI URL |
+| `VITE_PREWARM_MODE` | Vercel | `on_home` \| `on_tap` (invalid values warn and default to `on_home`) |
 | `PHONE_OTP_ENABLED` | Render | default `false` (needs DLT) |
 | `EMBEDDING_BACKEND` | Agent | `local` / `local-e5` / `hosted` |
 | `DAILY_VOICE_MINUTES_CAP` | Agent | Per-user cap (default: 30) |
@@ -212,14 +213,29 @@ make test-unit  # number parser + fuzzy match only
 
 ## Evaluation Results
 
-> Phase 7 — coming soon.
+> Measured across `54` live utterances (`hi`, `mr`, `hi-mix`, `en`, including `8` adversarial cases). Full per-language breakdown in [docs/eval-results.md](docs/eval-results.md). Hindi/Marathi labels carry `needs_native_review: true`.
 
-| Model | Extraction Accuracy | Amount Accuracy | P50 Latency | P95 Latency |
+| Model | Tool Acc | Field Exact | Amount Acc | Adversarial Gate | p50 / p95 Latency | Avg Prompt Tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| `qwen/qwen3.8-27b` | 91% | 76% | 89% | 100% | 346ms / 593ms | 1304 |
+| `openai/gpt-oss-20b` | 87% | 61% | 75% | 100% | 467ms / 618ms | 713 |
+| `sarvam-105b-conversations` | 96% | 70% | 86% | 100% | 178ms / 241ms | 1121 |
+
+---
+
+## Measured Performance
+
+> Run `services/api/.venv/Scripts/python.exe scripts/latency_report.py` after phone tests (see [docs/measure.md](docs/measure.md) for cold-start instructions).
+
+| Metric | Hindi (`hi`) | Marathi (`mr`) | Hinglish (`hi-mix`) | English (`en`) |
 |---|---|---|---|---|
-| gemini-3.5-flash-lite | TBD | TBD | TBD | TBD |
-| gemini-3.5-flash | TBD | TBD | TBD | TBD |
-| deepseek-v4.1-flash | TBD | TBD | TBD | TBD |
-| sarvam-30b | TBD | TBD | TBD | TBD |
+| Cold Start (first dispatch after idle) | TBD | TBD | TBD | TBD |
+| Warm Join (`agent_joining -> active`) | TBD | TBD | TBD | TBD |
+| `eos_to_stt` (p50 / p95) | TBD / TBD | TBD / TBD | TBD / TBD | TBD / TBD |
+| `llm_ttft` (p50 / p95) | TBD / TBD | TBD / TBD | TBD / TBD | TBD / TBD |
+| `tts_ttfa` (p50 / p95) | TBD / TBD | TBD / TBD | TBD / TBD | TBD / TBD |
+| `total_ttfa` (p50 / p95) | TBD / TBD | TBD / TBD | TBD / TBD | TBD / TBD |
+| Est. Cost (INR / conversation min) | TBD | TBD | TBD | TBD |
 
 ---
 

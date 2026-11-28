@@ -207,6 +207,115 @@ class TestSupabaseRLSIsolation:
             assert float(dues_res[0]["total_pending"]) == 2000.0
             assert int(dues_res[0]["entry_count"]) == 1
 
+            # 6b. Phase 3: confirm_draft (idempotent + cross-user RLS blocked),
+            # opening_balance, ledger_events append-only & confirmed guard
+            from postgrest.exceptions import APIError
+
+            pending_emp_a = (
+                client_a.table("employers")
+                .insert(
+                    {
+                        "user_id": user_a_id,
+                        "name": "Patel Contractor",
+                        "status": "pending",
+                    }
+                )
+                .execute()
+                .data[0]
+            )
+            ob_draft = (
+                client_a.table("ledger_entries")
+                .insert(
+                    {
+                        "user_id": user_a_id,
+                        "employer_id": pending_emp_a["id"],
+                        "entry_type": "opening_balance",
+                        "work_date": "2026-11-20",
+                        "amount_earned": 1000.0,
+                        "status": "draft",
+                        "expires_at": "2099-01-01T00:00:00+00:00",
+                    }
+                )
+                .execute()
+                .data[0]
+            )
+
+            # User B CANNOT confirm User A's draft via confirm_draft RPC
+            with pytest.raises(APIError):
+                client_b.rpc(
+                    "confirm_draft", {"p_draft_id": ob_draft["id"], "p_source": "tap"}
+                ).execute()
+
+            # User A confirms twice -> idempotent + activates pending employer + writes 1 event
+            c1 = (
+                client_a.rpc("confirm_draft", {"p_draft_id": ob_draft["id"], "p_source": "tap"})
+                .execute()
+                .data
+            )
+            assert c1[0]["status"] == "confirmed"
+            c2 = (
+                client_a.rpc("confirm_draft", {"p_draft_id": ob_draft["id"], "p_source": "tap"})
+                .execute()
+                .data
+            )
+            assert c2[0]["status"] == "confirmed"
+            emp_patel = (
+                client_a.table("employers")
+                .select("status")
+                .eq("id", pending_emp_a["id"])
+                .execute()
+                .data[0]
+            )
+            assert emp_patel["status"] == "active"
+
+            # Direct update on confirmed row without audit RPC must fail
+            with pytest.raises(APIError):
+                client_a.table("ledger_entries").update({"amount_earned": 9999.0}).eq(
+                    "id", ob_draft["id"]
+                ).execute()
+
+            # Audited correction writes 'corrected' event; ledger_events is append-only
+            corr = (
+                client_a.rpc(
+                    "correct_confirmed_entry",
+                    {
+                        "p_entry_id": ob_draft["id"],
+                        "p_amount_earned": 1200.0,
+                        "p_source": "tap",
+                    },
+                )
+                .execute()
+                .data
+            )
+            assert float(corr[0]["amount_earned"]) == 1200.0
+
+            ev_rows = (
+                client_a.table("ledger_events")
+                .select("*")
+                .eq("ledger_entry_id", ob_draft["id"])
+                .order("created_at")
+                .execute()
+                .data
+            )
+            assert [r["event_type"] for r in ev_rows] == ["confirmed", "corrected"]
+            # Cross-user ledger_events hidden from User B
+            assert (
+                client_b.table("ledger_events")
+                .select("*")
+                .eq("ledger_entry_id", ob_draft["id"])
+                .execute()
+                .data
+                == []
+            )
+            # Append-only: User A cannot update/delete ledger_events
+            with pytest.raises(APIError):
+                client_a.table("ledger_events").delete().eq("id", ev_rows[0]["id"]).execute()
+
+            # Soft-delete Patel so entry_count stays clean and writes 'deleted' event
+            client_a.rpc(
+                "soft_delete_entry", {"p_entry_id": ob_draft["id"], "p_source": "tap"}
+            ).execute()
+
             # 7. Assert latency_metrics RLS isolation & authenticated-only GRANTs
             lm_a = (
                 client_a.table("latency_metrics")
@@ -267,6 +376,7 @@ class TestSupabaseRLSIsolation:
         finally:
             # 8. Clean up ephemeral test data and auth users via admin client
             cleanup_tables = (
+                "ledger_events",
                 "latency_metrics",
                 "payments",
                 "ledger_entries",

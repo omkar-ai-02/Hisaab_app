@@ -240,6 +240,68 @@ class TestVoicePipelineFactory:
 
         assert "".join(chunks) == "नमस्ते, बताइए।"
 
+    async def test_http_429_fails_over_immediately_and_opens_circuit_breaker(self):
+        """Groq HTTP 429 fails over with zero retry and opens the circuit breaker."""
+        from livekit.agents import APIStatusError
+
+        from agent import circuit_breaker as cb
+        from agent.voice_pipeline import attach_circuit_breaker
+
+        class _RateLimitedLLM(llm.LLM):
+            def __init__(self, label: str) -> None:
+                super().__init__()
+                self._label = label
+                self.calls = 0
+
+            @property
+            def model(self) -> str:
+                return self._label
+
+            @property
+            def provider(self) -> str:
+                return "groq"
+
+            def chat(self, *, chat_ctx, tools=None, conn_options=..., **kwargs) -> llm.LLMStream:
+                self.calls += 1
+                raise APIStatusError(
+                    "Rate limit reached",
+                    status_code=429,
+                    request_id="req-429",
+                    body={"error": {"code": "rate_limit_exceeded"}},
+                )
+
+        cb.reset_all()
+        try:
+            primary = _RateLimitedLLM("qwen/qwen3.8-27b")
+            backup = _DummyWorkingLLM("openai/gpt-oss-20b")
+            adapter = build_llm_fallback([primary, backup], attempt_timeout=2.0)
+            attach_circuit_breaker(adapter, ["groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b"])
+
+            chat_ctx = llm.ChatContext()
+            chat_ctx.add_message(role="user", content="Namaste")
+            t0 = time.perf_counter()
+            chunks = []
+            async with adapter.chat(chat_ctx=chat_ctx) as stream:
+                async for ch in stream:
+                    if ch.delta and ch.delta.content:
+                        chunks.append(ch.delta.content)
+            elapsed = time.perf_counter() - t0
+
+            assert "".join(chunks) == "नमस्ते, बताइए।"
+            assert elapsed < 1.0  # immediate failover (0 user retries)
+            # FallbackAdapter marks primary unavailable (may also run 1 background recovery probe)
+            assert primary.calls <= 2
+            assert adapter._status[0].available is False
+            assert cb.is_open("groq:qwen/qwen3.8-27b", cooldown_sec=300.0) is True
+
+            # Verify real _build_groq_llm disables OpenAI SDK client retries (max_retries=0)
+            from agent.voice_pipeline import _build_groq_llm
+
+            groq_llm = _build_groq_llm(_test_settings(), "qwen/qwen3.8-27b")
+            assert groq_llm._client.max_retries == 0
+        finally:
+            cb.reset_all()
+
 
 # ---------------------------------------------------------------------------
 # 2. JWT Parsing, Attribute Refresh, Deployed Mode Refusal, Secret Redaction

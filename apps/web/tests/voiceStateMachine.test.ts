@@ -7,6 +7,7 @@ import {
   reconnectBackoffMs,
   transitionVoiceState,
 } from '../src/lib/voiceStateMachine.ts'
+import { parsePrewarmMode } from '../src/hooks/usePrewarm.ts'
 
 test('idle -> connecting -> agent_joining -> active -> disconnected lifecycle', () => {
   let ctx = INITIAL_VOICE_CONTEXT
@@ -64,4 +65,23 @@ test('exponential backoff grows cleanly and caps at 8000ms', () => {
   assert.equal(reconnectBackoffMs(1), 2000)
   assert.equal(reconnectBackoffMs(2), 4000)
   assert.equal(reconnectBackoffMs(5), 8000)
+})
+
+test('parsePrewarmMode accepts only on_home | on_tap and warns + defaults to on_home', () => {
+  assert.equal(parsePrewarmMode(undefined), 'on_home')
+  assert.equal(parsePrewarmMode(''), 'on_home')
+  assert.equal(parsePrewarmMode('on_home'), 'on_home')
+  assert.equal(parsePrewarmMode('on_tap'), 'on_tap')
+
+  const warnings: string[] = []
+  const origWarn = console.warn
+  console.warn = (msg?: unknown) => warnings.push(String(msg))
+  try {
+    assert.equal(parsePrewarmMode('true'), 'on_home')
+    assert.equal(parsePrewarmMode('bogus'), 'on_home')
+    assert.equal(warnings.length, 2)
+    assert.match(warnings[0], /Invalid VITE_PREWARM_MODE/)
+  } finally {
+    console.warn = origWarn
+  }
 })

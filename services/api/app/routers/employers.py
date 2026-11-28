@@ -5,10 +5,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from supabase import Client
 
-from app.config import get_settings
-from app.routers.auth import verify_supabase_jwt
 from app.routers.ledger import get_user_supabase
 from packages.shared.schemas import Employer, EmployerCreate, EmployerUpdate
 
@@ -18,7 +15,14 @@ router = APIRouter()
 @router.get("/", response_model=list[Employer])
 async def list_employers(deps: tuple = Depends(get_user_supabase)):
     client, user_id = deps
-    result = client.table("employers").select("*").eq("user_id", user_id).execute()
+    result = (
+        client.table("employers")
+        .select("*")
+        .eq("user_id", user_id)
+        .eq("status", "active")
+        .order("name")
+        .execute()
+    )
     return result.data
 
 

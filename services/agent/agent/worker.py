@@ -35,12 +35,12 @@ from livekit.agents import (
 from livekit.plugins import silero
 
 from agent import budget
-from agent import circuit_breaker as cb
 from agent.audio_cache import say_cached_or_tts
 from agent.config import AgentSettings, get_agent_settings
 from agent.hisaab_agent import HisaabAgent
 from agent.jwt_client import UserContext, extract_token_from_attributes
 from agent.metrics_tracker import SessionMetricsTracker
+from agent.tools import LedgerBackend, LedgerSessionState
 from agent.voice_pipeline import build_pipeline
 
 logger = logging.getLogger("hisaab.agent")
@@ -177,37 +177,53 @@ async def entrypoint(ctx: JobContext) -> None:
         return
 
     vad_model = ctx.proc.userdata.get("vad") or silero.VAD.load()
-    pipeline = build_pipeline(settings, user_ctx.language, vad_instance=vad_model)
+    backend = LedgerBackend(user_ctx)
+    employers_list: list[dict] = []
+    transcript_consent = settings.transcript_consent_default
+    if not user_ctx.is_console:
+        with contextlib.suppress(Exception):
+            employers_list = await backend.list_employers()
+        with contextlib.suppress(Exception):
+            sb = await user_ctx.get_client()
+            prof_res = (
+                await sb.table("profiles")
+                .select("transcript_consent")
+                .eq("id", user_ctx.user_id)
+                .maybe_single()
+                .execute()
+            )
+            if prof_res and prof_res.data:
+                transcript_consent = bool(prof_res.data.get("transcript_consent", False))
+
+    employer_names = [str(e.get("name", "")) for e in employers_list if e.get("name")][:10]
+    tools_state = LedgerSessionState(
+        user_ctx=user_ctx,
+        backend=backend,
+        language=user_ctx.language,
+        employers_cache=employers_list,
+        room=ctx.room,
+    )
+    pipeline = build_pipeline(
+        settings, user_ctx.language, vad_instance=vad_model, keyterms=employer_names
+    )
     agent = HisaabAgent(
         settings=settings,
         display_name=user_ctx.display_name,
         initial_language=user_ctx.language,
         primary_sarvam_stt=pipeline.primary_sarvam_stt,
         primary_sarvam_tts=pipeline.primary_sarvam_tts,
+        tools_state=tools_state,
+        employer_names=employer_names,
     )
     session = _create_session(settings, pipeline, vad_model)
     tracker = SessionMetricsTracker(
         user_ctx=user_ctx,
         room_name=ctx.room.name,
-        transcript_consent=settings.transcript_consent_default,
+        session_id=tools_state.session_id,
+        transcript_consent=transcript_consent,
     )
 
-    # Wire LiveKit FallbackAdapter availability events into the cross-session circuit breaker
-    def _on_llm_availability(ev) -> None:
-        ev_model = getattr(getattr(ev, "llm", None), "model", None)
-        matched_id = next(
-            (pid for pid in pipeline.llm_provider_ids if ev_model and pid.endswith(ev_model)),
-            None,
-        )
-        if not matched_id:
-            return
-        if getattr(ev, "available", True):
-            cb.record_success(matched_id)
-        else:
-            cb.record_failure(matched_id)
-
-    pipeline.llm.on("llm_availability_changed", _on_llm_availability)
-
+    # Circuit breaker is already wired in build_llm() via attach_circuit_breaker().
     # Check daily & global budgets before opening the voice loop
     try:
         await budget.check_budget(user_ctx)
@@ -337,6 +353,20 @@ async def entrypoint(ctx: JobContext) -> None:
         budget.decrement_sessions()
         minutes_used = (time.monotonic() - session_started_at) / 60.0
         await budget.consume_minutes(user_ctx, minutes_used)
+        if transcript_consent and not user_ctx.is_console and agent.transcript_turns:
+            with contextlib.suppress(Exception):
+                sb = await user_ctx.get_client()
+                await (
+                    sb.table("conversations")
+                    .insert(
+                        {
+                            "user_id": user_ctx.user_id,
+                            "room_name": ctx.room.name,
+                            "transcript": agent.transcript_turns,
+                        }
+                    )
+                    .execute()
+                )
         tracker.log_session_summary()
         with contextlib.suppress(Exception):
             await session.aclose()
