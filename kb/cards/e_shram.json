@@ -1,0 +1,116 @@
+[
+  {
+    "id": "e_shram_what_is",
+    "scheme": "e_shram",
+    "intent": "what_is",
+    "question_variants": {
+      "en": ["What is e-Shram card?", "What is NDUW registration?"],
+      "hi": ["ई-श्रम कार्ड क्या है?", "e-Shram क्या होता है?"],
+      "mr": ["ई-श्रम कार्ड म्हणजे काय?", "e-Shram नोंदणी काय आहे?"]
+    },
+    "spoken_en": "e-Shram is a central database under the Code on Social Security giving unorganized, gig, domestic, and construction workers a portable 12-digit UAN card. As of November 2026, check eshram.gov.in.",
+    "spoken_hi": "ई-श्रम सामाजिक सुरक्षा संहिता के तहत असंगठित, घरेलू और निर्माण मजदूरों के लिए एक सरकारी UAN कार्ड है। नवंबर 2026 तक, eshram.gov.in पर जानकारी देखें।",
+    "spoken_mr": "ई-श्रम हे सामाजिक सुरक्षा संहितेअंतर्गत असंघटित, घरगुती आणि बांधकाम कामगारांसाठी UAN ओळखपत्र आहे. नोव्हेंबर 2026 पर्यंत, eshram.gov.in पहा.",
+    "long_text_en": "Developed by the Ministry of Labour & Employment aligned with the Code on Social Security, 2020 (in force Nov 21, 2025), e-Shram provides unorganized, gig, platform, agricultural, domestic, and construction workers a portable Universal Account Number (UAN) linking central and state welfare benefits.",
+    "source_url": "https://eshram.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "e_shram_eligibility",
+    "scheme": "e_shram",
+    "intent": "eligibility",
+    "question_variants": {
+      "en": ["Who can get an e-Shram card?", "e-Shram age limit"],
+      "hi": ["ई-श्रम कार्ड कौन बनवा सकता है?", "ई-श्रम की उम्र सीमा क्या है?"],
+      "mr": ["ई-श्रम कार्ड कोणासाठी आहे?", "ई-श्रम वयोमर्यादा किती आहे?"]
+    },
+    "spoken_en": "Indian unorganized workers aged 16 to 59 who are not income-tax payers and not members of EPFO, ESIC, or government NPS can register. Confirm at eshram.gov.in or a CSC.",
+    "spoken_hi": "16 से 59 साल के असंगठित भारतीय कामगार, जो आयकर दाता या EPFO, ESIC या NPS सदस्य नहीं हैं, ई-श्रम बनवा सकते हैं। eshram.gov.in या CSC पर पुष्टि करें।",
+    "spoken_mr": "16 ते 59 वयोगटातील असंघटित कामगार, जे करदाते किंवा EPFO, ESIC, NPS सदस्य नाहीत, नोंदणी करू शकतात. eshram.gov.in किंवा CSC वर खात्री करा.",
+    "long_text_en": "Eligible applicants must be Indian citizens working in unorganized sectors (including domestic, construction, street vending, agriculture, tailoring, gig/delivery) aged 16–59 years, not income-tax payers, and not covered under EPFO, ESIC, or government-funded NPS.",
+    "source_url": "https://eshram.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "e_shram_benefits",
+    "scheme": "e_shram",
+    "intent": "benefits",
+    "question_variants": {
+      "en": ["What are the benefits of e-Shram card?", "Does e-Shram give insurance or pension?"],
+      "hi": ["ई-श्रम कार्ड के क्या फायदे हैं?", "ई-श्रम से क्या मिलता है?"],
+      "mr": ["ई-श्रम कार्डचे फायदे काय आहेत?", "ई-श्रम मधून काय मिळते?"]
+    },
+    "spoken_en": "e-Shram gives a portable UAN for central welfare delivery and links you to PMSBY accident cover, PM-SYM pension, National Career Service jobs, and Skill India. Confirm benefits at eshram.gov.in.",
+    "spoken_hi": "ई-श्रम कार्ड सरकारी योजनाओं, PMSBY दुर्घटना बीमा, PM-SYM पेंशन, नौकरी और स्किल पोर्टल से जुड़ने में मदद करता है। पूरी जानकारी eshram.gov.in पर देखें।",
+    "spoken_mr": "ई-श्रम कार्ड कल्याणकारी योजना, PMSBY अपघात विमा, PM-SYM पेन्शन आणि रोजगार पोर्टलशी जोडण्यास मदत करते. अधिक माहिती eshram.gov.in वर पहा.",
+    "long_text_en": "Acts as a one-stop portal linking registered unorganized workers with PMSBY accident insurance, PM-SYM pension enrollment, National Career Service job matching, Skill India Digital training, and state welfare disbursement.",
+    "source_url": "https://eshram.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "e_shram_documents",
+    "scheme": "e_shram",
+    "intent": "documents",
+    "question_variants": {
+      "en": ["What documents are needed for e-Shram?"],
+      "hi": ["ई-श्रम कार्ड बनवाने के लिए क्या कागज़ चाहिए?"],
+      "mr": ["ई-श्रम नोंदणीसाठी कोणती कागदपत्रे लागतात?"]
+    },
+    "spoken_en": "You need your Aadhaar card, an Aadhaar-linked mobile number for OTP, and your savings bank account passbook with IFSC. Visit eshram.gov.in or your nearest CSC. Never share OTPs with strangers.",
+    "spoken_hi": "आधार कार्ड, आधार से जुड़ा मोबाइल नंबर और IFSC सहित बैंक पासबुक चाहिए। eshram.gov.in या नजदीकी CSC केंद्र जाएँ। अपना OTP किसी को न बताएँ।",
+    "spoken_mr": "आधार कार्ड, आधारशी जोडलेला मोबाईल नंबर आणि IFSC सह बँक पासबुक लागते. eshram.gov.in किंवा जवळच्या CSC केंद्रात जा. OTP कोणालाही सांगू नका.",
+    "long_text_en": "Required details at registration: 1) Aadhaar card, 2) Active mobile number linked with Aadhaar for OTP, 3) Savings bank account number and IFSC code.",
+    "source_url": "https://eshram.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "e_shram_how_to_apply",
+    "scheme": "e_shram",
+    "intent": "how_to_apply",
+    "question_variants": {
+      "en": ["How to apply for e-Shram?", "Where can I register for e-Shram?"],
+      "hi": ["ई-श्रम रजिस्ट्रेशन कैसे करें?", "ई-श्रम कार्ड कहाँ बनेगा?"],
+      "mr": ["ई-श्रम नोंदणी कशी करावी?", "ई-श्रम कार्ड कुठे बनवतात?"]
+    },
+    "spoken_en": "Register yourself free on eshram.gov.in using Aadhaar OTP, or visit a Common Service Center near you. Confirm status on eshram.gov.in.",
+    "spoken_hi": "eshram.gov.in पर आधार OTP से खुद मुफ्त रजिस्ट्रेशन करें, या नजदीकी CSC जन सेवा केंद्र जाएँ। अधिक जानकारी eshram.gov.in पर देखें।",
+    "spoken_mr": "eshram.gov.in वर आधार OTP ने मोफत नोंदणी करा किंवा जवळच्या CSC केंद्रात जा. माहितीसाठी eshram.gov.in पहा.",
+    "long_text_en": "Self-registration is available at eshram.gov.in with Aadhaar-linked OTP, or offline via any Common Service Center (CSC) / State Seva Kendra.",
+    "source_url": "https://eshram.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "e_shram_helpline",
+    "scheme": "e_shram",
+    "intent": "helpline",
+    "question_variants": {
+      "en": ["What is e-Shram helpline number?"],
+      "hi": ["ई-श्रम हेल्पलाइन नंबर क्या है?"],
+      "mr": ["ई-श्रम हेल्पलाइन नंबर कोणता आहे?"]
+    },
+    "spoken_en": "Call the national toll-free e-Shram helpline 14434 or visit eshram.gov.in for assistance.",
+    "spoken_hi": "ई-श्रम मदद के लिए टोल-फ्री नंबर 14434 पर कॉल करें या eshram.gov.in देखें।",
+    "spoken_mr": "ई-श्रम मदतीसाठी टोल-फ्री क्रमांक 14434 वर कॉल करा किंवा eshram.gov.in पहा.",
+    "long_text_en": "National toll-free helpdesk for e-Shram and PM-SYM queries: 14434. Official portal: https://eshram.gov.in/.",
+    "source_url": "https://eshram.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  }
+]

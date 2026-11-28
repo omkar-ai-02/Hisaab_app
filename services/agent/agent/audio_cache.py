@@ -23,7 +23,7 @@ AUDIO_CACHE_DIR = Path(__file__).resolve().parent / "audio_cache"
 # Canonical fixed phrases (single source of truth shared with generate_cached_audio.py)
 CACHED_PHRASES: dict[str, dict[str, str]] = {
     "hi": {
-        "greeting_default": "नमस्ते दोस्त जी, मैं हिसाब हूँ। आज किस काम का हिसाब लिखना है?",
+        "greeting_default": "नमस्ते, बोलिए।",
         "daily_limit": "आज की आवाज़ सीमा पूरी हो गई है। कृपया कल फिर आइए।",
         "already_active": "आपका एक कॉल पहले से चालू है। कृपया पुराना कॉल बंद करें।",
         "service_busy": "अभी सभी लाइनें व्यस्त हैं। कृपया थोड़ी देर बाद कोशिश करें।",
@@ -34,7 +34,7 @@ CACHED_PHRASES: dict[str, dict[str, str]] = {
         "error_generic": "माफ़ कीजिए, कुछ तकनीकी दिक्कत आ गई। कृपया थोड़ी देर बाद फिर बोलें।",
     },
     "mr": {
-        "greeting_default": "नमस्कार मित्र, मी हिशोब बोलतोय. आज कोणत्या कामाची नोंद करायची आहे?",
+        "greeting_default": "नमस्कार, सांगा.",
         "daily_limit": "आजची आवाज मर्यादा संपली आहे. कृपया उद्या पुन्हा या.",
         "already_active": "तुमचा एक कॉल आधीच सुरू आहे. कृपया जुना कॉल बंद करा.",
         "service_busy": "सध्या सर्व लाईन्स व्यस्त आहेत. कृपया थोड्या वेळाने प्रयत्न करा.",
@@ -45,9 +45,7 @@ CACHED_PHRASES: dict[str, dict[str, str]] = {
         "error_generic": "माफ करा, तांत्रिक अडचण आली आहे. कृपया थोड्या वेळाने पुन्हा बोला.",
     },
     "en": {
-        "greeting_default": (
-            "Hello friend, I am Hisaab. What work or wage would you like to record today?"
-        ),
+        "greeting_default": "Hello, go ahead.",
         "daily_limit": "Your daily voice limit is reached. Please try again tomorrow.",
         "already_active": "You already have an active voice session. Please close it first.",
         "service_busy": "All voice lines are busy right now. Please try again in a moment.",

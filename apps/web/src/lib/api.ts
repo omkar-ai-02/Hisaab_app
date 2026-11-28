@@ -177,3 +177,96 @@ export async function deleteAccount(): Promise<void> {
     method: 'DELETE',
   })
 }
+
+export interface SchemeCardItem {
+  id: string
+  intent: string
+  spoken: string
+  long_text_en?: string | null
+  source_url: string
+  last_verified: string
+  verified: boolean
+  needs_native_review: boolean
+}
+
+export interface SchemeGroup {
+  scheme: string
+  source_url: string
+  last_verified: string
+  verified: boolean
+  cards: SchemeCardItem[]
+}
+
+export interface EligibilityMatch {
+  scheme_id: string
+  scheme_name: string
+  status: 'likely_eligible' | 'may_eligible' | 'not_eligible'
+  reason_en: string
+  reason_hi: string
+  reason_mr: string
+  missing_slots: string[]
+  official_portal: string
+  helpline: string
+  last_verified: string
+  verified: boolean
+}
+
+export interface EligibilityResponse {
+  next_question_slot: string | null
+  next_question_text: Record<string, string>
+  disclaimer: string
+  results: EligibilityMatch[]
+}
+
+export interface MinimumWageRow {
+  state: string
+  sector: string
+  skill_level: string
+  daily_rate_inr: number | null
+  monthly_rate_inr: number | null
+  effective_from: string | null
+  last_verified: string | null
+  source_url: string
+  verified: boolean
+  note: string
+}
+
+async function publicJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const resp = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init.headers || {}) },
+  })
+  if (!resp.ok) {
+    throw new ApiError(resp.status, `HTTP ${resp.status}`)
+  }
+  return (await resp.json()) as T
+}
+
+export async function getSchemes(lang = 'en'): Promise<SchemeGroup[]> {
+  return publicJson<SchemeGroup[]>(`/api/schemes/?lang=${encodeURIComponent(lang)}`)
+}
+
+export async function evaluateSchemesEligibility(payload: {
+  age?: number | null
+  monthly_income?: number | null
+  occupation?: string | null
+  state?: string | null
+  epfo_esic_nps_member?: boolean | null
+  tax_payer?: boolean | null
+  has_bank_aadhaar?: boolean | null
+  bocw_days_worked?: number | null
+}): Promise<EligibilityResponse> {
+  return publicJson<EligibilityResponse>('/api/schemes/eligibility', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getMinimumWages(
+  state: string,
+  skill = 'unskilled',
+): Promise<MinimumWageRow[]> {
+  return publicJson<MinimumWageRow[]>(
+    `/api/schemes/minimum-wages?state=${encodeURIComponent(state)}&skill=${encodeURIComponent(skill)}`,
+  )
+}

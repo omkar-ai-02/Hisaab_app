@@ -59,6 +59,7 @@ class UserContext:
     language: str = "hi"
     display_name: str = "Dost"
     is_console: bool = False
+    initial_greet: bool = True
     _client: AsyncClient | None = field(default=None, repr=False)
 
     @classmethod
@@ -96,6 +97,9 @@ class UserContext:
 
         language = str(meta.get("language") or "hi")
         display_name = str(meta.get("display_name") or getattr(participant, "name", "") or "Dost")
+        attrs_map = attrs if isinstance(attrs, Mapping) else {}
+        greet_raw = str(attrs_map.get("greet", meta.get("greet", "true"))).lower()
+        initial_greet = greet_raw != "false"
 
         logger.info("Authenticated voice participant user_id=%s lang=%s", sub, language)
         return cls(
@@ -105,6 +109,7 @@ class UserContext:
             language=language,
             display_name=display_name,
             is_console=False,
+            initial_greet=initial_greet,
         )
 
     @classmethod

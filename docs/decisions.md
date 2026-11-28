@@ -255,4 +255,30 @@
 | `openai/gpt-oss-20b` | 87% | 61% | 75% | 100% | 467ms / 618ms | **713** |
 | `sarvam-105b-conversations` | **96%** | 70% | 86% | **100%** | **178ms / 241ms** | 1121 |
 
-- **Selected production chain**: Keep `groq:qwen/qwen3.8-27b` (`reasoning_effort="none"`) first on Groq (highest field/amount accuracy), `groq:openai/gpt-oss-20b` second on Groq, and `sarvam-105b-conversations` third (`96%` tool accuracy and `178ms` p50 when Groq hits rate limits). All 3 models passed **100%** of the `8` adversarial gate traps because Python gates rejected hallucinated numbers and false confirmations deterministically.
+- **Selected initial Phase 3 chain**: `groq:qwen/qwen3.8-27b` -> `groq:openai/gpt-oss-20b` -> `sarvam-105b-conversations`.
+
+---
+
+## 15. Step 0A–0C Lifecycle, Greeting Cost, LLM Reorder & Phase 4 Legal/RAG Decisions (2026-11-29)
+
+### Session Lifecycle & Greeting Throttle (Step 0A + Step 0B)
+- **Root cause found**: `useVoice()` previously lived inside `Home.tsx`, so navigating `/ -> /ledger -> / -> /schemes` ran `cleanupRoom()`, closing/disconnecting the WebRTC room while the lingering worker could briefly trigger `409 ALREADY_ACTIVE` or mint a fresh room whose `on_enter()` replayed the greeting under React `<StrictMode>`.
+- **Fixes**:
+  1. Single `<VoiceProvider>` mounted above `<Routes>` in `App.tsx`, owning one `Room` instance guarded by `SingleConnectionGuard`, plus `<PersistentVoiceBar />` across `/ledger*` and `/schemes`. Navigation never disconnects; disconnect happens only on logout, idle timeout, explicit stop, daily cap, or `pagehide`.
+  2. `/api/auth/livekit-token` deletes any stale/same-user room (takeover wins), excludes `num_participants == 0` rooms from `GLOBAL_CONCURRENT_SESSIONS`, sets `empty_timeout=20` seconds on `RoomConfiguration`, and attaches `greet="true"|"false"` participant metadata backed by a 6-hour client cooldown.
+  3. Agent `worker.py` shuts down immediately via `participant_disconnected` when the human leaves and suppresses unprompted `say_cached_or_tts` goodbye audio if the user never spoke.
+  4. `greeting_default` shortened to 2–3 cached words (`"नमस्ते, बोलिए।"` / `"नमस्कार, सांगा."` / `"Hello, go ahead."`, total `45` chars synthesized once offline in `audio_cache/`), removing live personalized `{name}` greeting TTS.
+
+### LLM Chain Order & Sarvam Pricing (Step 0C)
+- **Final production fallback order**: `groq:qwen/qwen3.8-27b` -> `sarvam:sarvam-105b-conversations` (`SARVAM_LLM_ENABLED=true` default) -> `groq:openai/gpt-oss-20b` (moved last because it had `61%` field accuracy and `467ms` p50).
+- **Sarvam pricing recorded** (`docs.sarvam.ai`, intro 2026 rates): `sarvam-105b-conversations` costs `₹10.00 / 1M` input tokens (`₹0.25 / 1M` cached) and `₹25.00 / 1M` output tokens (`~₹0.015/turn`), stored in `LLM_PRICING_USD_PER_1M`; usage is monitored under `dashboard.sarvam.ai` (Inference Credits & Token Factory billing).
+- **Phase 3 opening-balance improvements**: Added transcript day-word inference in `date_resolver.py` and fixed `Decimal` comparison in `number_normaliser.py`. Re-eval across 9 tools (`1711` max est tokens `<= 1800` limit) achieved **`98%` tool accuracy**, **`93%` field exactness**, and **`209ms` p50 latency** on `sarvam-105b-conversations`.
+
+### Phase 4 Legal Grounding, Deterministic Rules & Embedder RSS Measurement
+- **Four Labour Codes**: The **Code on Wages, 2019** and **Code on Social Security, 2020** (notified nationwide effective **November 21, 2025**) are cited in KB cards (`kb/cards/`) and in `pdf_service.py` (which continues to print the *"template document only and does not constitute legal advice"* disclaimer). Central Rules (`G.S.R. 343(E)`, May 8, 2026) define floor-wage methodology while exact rupee floor-wage amounts remain unnotified and are explicitly marked unverified rather than guessed.
+- **Verified vs unverified data policy**: Delhi scheduled employment (`₹710/₹784/₹862`) and Maharashtra Shops & Commercial Establishments Zone I (`₹544.42/₹576.54/₹606.38`) are marked `verified: true` with gazette URLs and `last_verified` dates; UP, Karnataka, Gujarat, Domestic Sector, and MAHABOCW rates remain `verified: false` until verified against official circulars.
+- **Measured Embedder RSS Benchmark (`scripts/probes/benchmark_embedders.py`, Windows worker + Silero VAD)**:
+  - `lexical_routed` (`routed_lexical`): **`153.8 MB` total RSS**, **`0.2 ms` load**, **`0.58 ms` query p50**, **`86%` Hit@1 / `100%` Hit@3** -> selected as default runtime (`EMBEDDING_BACKEND=routed_lexical`) so the agent fits comfortably inside LiveKit Cloud's `512Mi` container.
+  - `paraphrase-multilingual-MiniLM-L12-v2`: `825.5 MB` RSS (>512Mi limit), `34,598 ms` load, `77%` Hit@1 / `97%` Hit@3 -> excluded from runtime container.
+  - `intfloat/multilingual-e5-small`: `1178.8 MB` RSS (>512Mi limit), `45,130 ms` load, `89%` Hit@1 / `100%` Hit@3 -> used offline only in `kb/ingest.py` (`75` chunk rows across `en/hi/mr` stored in Supabase `kb_chunks` `VECTOR(384)` + HNSW + RLS), queried only if `ENABLE_RAG_TIER2=true`.
+- **PII protection & human review**: `contains_sensitive_financial_pii` and `redact_sensitive_ids` block/scrub 12-digit Aadhaar, bank accounts, IFSC codes, and OTPs before persistence/speech. All AI-translated Hindi/Marathi strings carry `needs_native_review: true`.

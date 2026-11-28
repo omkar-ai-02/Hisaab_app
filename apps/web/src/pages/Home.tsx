@@ -80,9 +80,33 @@ export default function Home() {
 
       {/* Main Mic + Live Captions Area */}
       <div className="w-full max-w-md flex flex-col items-center gap-6 my-4">
-        <p className="text-brand-navy/80 devanagari text-center text-base min-h-[24px]">
-          {statusText}
-        </p>
+        <div className="flex flex-col items-center gap-1.5">
+          <p className="text-brand-navy/80 devanagari text-center text-base min-h-[24px]">
+            {statusText}
+          </p>
+          {voice.agentActivity !== 'idle' && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold bg-white shadow-sm text-brand-navy devanagari">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  voice.agentActivity === 'speaking'
+                    ? 'bg-brand-green'
+                    : voice.agentActivity === 'thinking'
+                      ? 'bg-brand-saffron'
+                      : voice.agentActivity === 'listening'
+                        ? 'bg-brand-red'
+                        : 'bg-brand-navy/40'
+                }`}
+              />
+              {voice.agentActivity === 'speaking'
+                ? t('voice.speaking')
+                : voice.agentActivity === 'thinking'
+                  ? t('voice.thinking')
+                  : voice.agentActivity === 'listening'
+                    ? t('voice.listening')
+                    : t('home.ready')}
+            </span>
+          )}
+        </div>
 
         {/* Big Mic Button with dynamic audio-level ring */}
         <div className="relative flex items-center justify-center">

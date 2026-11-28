@@ -1,14 +1,107 @@
 [
   {
+    "state": "Delhi",
+    "sector": "Scheduled Employments (General)",
+    "skill_level": "unskilled",
+    "daily_rate_inr": 710.0,
+    "monthly_rate_inr": 18456.0,
+    "effective_from": "2025-04-15",
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://labour.delhi.gov.in/content/minimum-wages",
+    "verified": true,
+    "note": "GNCTD Order No. F.No.(142)/02/MW/VII/Part file/211-241 dated 15 Apr 2025."
+  },
+  {
+    "state": "Delhi",
+    "sector": "Scheduled Employments (General)",
+    "skill_level": "semi-skilled",
+    "daily_rate_inr": 784.0,
+    "monthly_rate_inr": 20371.0,
+    "effective_from": "2025-04-15",
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://labour.delhi.gov.in/content/minimum-wages",
+    "verified": true,
+    "note": "GNCTD Order dated 15 Apr 2025."
+  },
+  {
+    "state": "Delhi",
+    "sector": "Scheduled Employments (General)",
+    "skill_level": "skilled",
+    "daily_rate_inr": 862.0,
+    "monthly_rate_inr": 22411.0,
+    "effective_from": "2025-04-15",
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://labour.delhi.gov.in/content/minimum-wages",
+    "verified": true,
+    "note": "GNCTD Order dated 15 Apr 2025."
+  },
+  {
+    "state": "Delhi",
+    "sector": "Domestic Worker",
+    "skill_level": "unskilled",
+    "daily_rate_inr": null,
+    "monthly_rate_inr": null,
+    "effective_from": null,
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://labour.delhi.gov.in/",
+    "verified": false,
+    "note": "Unverified separately for domestic work; confirm applicability on labour.delhi.gov.in."
+  },
+  {
+    "state": "Maharashtra",
+    "sector": "Shops & Commercial Establishments (Zone I)",
+    "skill_level": "unskilled",
+    "daily_rate_inr": 544.42,
+    "monthly_rate_inr": 14155.0,
+    "effective_from": "2026-07-01",
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://mahakamgar.maharashtra.gov.in/",
+    "verified": true,
+    "note": "Zone I (Mumbai, Pune, Thane, Nagpur) Basic ₹10,021 + VDA ₹4,134; ÷26 days."
+  },
+  {
+    "state": "Maharashtra",
+    "sector": "Shops & Commercial Establishments (Zone I)",
+    "skill_level": "semi-skilled",
+    "daily_rate_inr": 576.54,
+    "monthly_rate_inr": 14990.0,
+    "effective_from": "2026-07-01",
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://mahakamgar.maharashtra.gov.in/",
+    "verified": true,
+    "note": "Zone I Basic ₹10,856 + VDA ₹4,134."
+  },
+  {
+    "state": "Maharashtra",
+    "sector": "Shops & Commercial Establishments (Zone I)",
+    "skill_level": "skilled",
+    "daily_rate_inr": 606.38,
+    "monthly_rate_inr": 15766.0,
+    "effective_from": "2026-07-01",
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://mahakamgar.maharashtra.gov.in/",
+    "verified": true,
+    "note": "Zone I Basic ₹11,632 + VDA ₹4,134."
+  },
+  {
     "state": "Maharashtra",
     "sector": "Domestic Worker",
     "skill_level": "unskilled",
     "daily_rate_inr": null,
     "monthly_rate_inr": null,
     "effective_from": null,
-    "source_url": "https://labour.maharashtra.gov.in/",
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://mahakamgar.maharashtra.gov.in/",
     "verified": false,
-    "note": "FILL IN from latest Maharashtra Domestic Workers Minimum Wage notification. Check: https://labour.maharashtra.gov.in/en/minimum-wages"
+    "note": "Domestic work wage schedule not verified directly from an official state gazette PDF."
   },
   {
     "state": "Maharashtra",
@@ -17,74 +110,49 @@
     "daily_rate_inr": null,
     "monthly_rate_inr": null,
     "effective_from": null,
-    "source_url": "https://bocw.maharashtra.gov.in/",
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
+    "source_url": "https://mahakamgar.maharashtra.gov.in/",
     "verified": false,
-    "note": "FILL IN from Maharashtra Building & Other Construction Workers Board notification"
-  },
-  {
-    "state": "Delhi",
-    "sector": "Domestic Worker",
-    "skill_level": "unskilled",
-    "daily_rate_inr": null,
-    "monthly_rate_inr": null,
-    "effective_from": null,
-    "source_url": "https://labour.delhi.gov.in/",
-    "verified": false,
-    "note": "FILL IN from Delhi minimum wage schedule (Schedule II). Check: https://labour.delhi.gov.in/content/minimum-wages"
-  },
-  {
-    "state": "Delhi",
-    "sector": "Street Vendor",
-    "skill_level": "unskilled",
-    "daily_rate_inr": null,
-    "monthly_rate_inr": null,
-    "effective_from": null,
-    "source_url": "https://labour.delhi.gov.in/",
-    "verified": false,
-    "note": "FILL IN — Street Vendors covered under Delhi minimum wage Schedule I"
+    "note": "Construction-specific schedule unverified directly from official gazette PDF."
   },
   {
     "state": "Uttar Pradesh",
-    "sector": "Domestic Worker",
+    "sector": "Scheduled Employments",
     "skill_level": "unskilled",
     "daily_rate_inr": null,
     "monthly_rate_inr": null,
     "effective_from": null,
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
     "source_url": "https://uplabour.gov.in/",
     "verified": false,
-    "note": "FILL IN from UP minimum wage notification (Shram Vibhag, UP)"
+    "note": "2026 VDA PDF not verified directly from uplabour.gov.in domain; check portal."
   },
   {
     "state": "Karnataka",
-    "sector": "Domestic Worker",
+    "sector": "Scheduled Employments",
     "skill_level": "unskilled",
     "daily_rate_inr": null,
     "monthly_rate_inr": null,
     "effective_from": null,
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
     "source_url": "https://labour.karnataka.gov.in/",
     "verified": false,
-    "note": "FILL IN from Karnataka minimum wage notification. Check: https://labour.karnataka.gov.in/english/minimum-wages"
+    "note": "2026 notification not verified directly from labour.karnataka.gov.in domain; check portal."
   },
   {
     "state": "Gujarat",
-    "sector": "Domestic Worker",
+    "sector": "Scheduled Employments",
     "skill_level": "unskilled",
     "daily_rate_inr": null,
     "monthly_rate_inr": null,
     "effective_from": null,
+    "last_verified": "2026-11-29",
+    "fetched_at": "2026-11-29",
     "source_url": "https://labour.gujarat.gov.in/",
     "verified": false,
-    "note": "FILL IN from Gujarat minimum wage schedule. Check: https://labour.gujarat.gov.in/minimum-wages.htm"
-  },
-  {
-    "state": "Gujarat",
-    "sector": "Construction (BOCW)",
-    "skill_level": "unskilled",
-    "daily_rate_inr": null,
-    "monthly_rate_inr": null,
-    "effective_from": null,
-    "source_url": "https://bocwwb.gujarat.gov.in/",
-    "verified": false,
-    "note": "FILL IN from Gujarat BOCW Board notification"
+    "note": "Oct 2026 VDA circular not verified directly from labour.gujarat.gov.in domain; check portal."
   }
 ]

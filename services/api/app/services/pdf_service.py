@@ -7,21 +7,20 @@ Font: Noto Sans Devanagari (must be present at fonts/NotoSansDevanagari-Regular.
 
 from __future__ import annotations
 
-import io
-import os
-import re
 from datetime import datetime
 from pathlib import Path
 
 try:
     from fpdf import FPDF
     from fpdf.enums import XPos, YPos
+
     _FPDF_AVAILABLE = True
 except ImportError:
     _FPDF_AVAILABLE = False
 
 try:
     import uharfbuzz as hb
+
     _HB_AVAILABLE = True
 except ImportError:
     _HB_AVAILABLE = False
@@ -101,11 +100,11 @@ class HisaabPDF(FPDF):
             return "Devanagari"
         return "Helvetica"
 
-    def _write_text(self, text: str, size: int = 11, bold: bool = False,
-                    new_x=None, new_y=None):
+    def _write_text(self, text: str, size: int = 11, bold: bool = False, new_x=None, new_y=None):
         """Write text using a Unicode-capable font."""
         font_name = self._get_font(bold)
-        style = "B" if (bold and self._devanagari_available and DEVANAGARI_BOLD_FONT.exists()) else ""
+        has_bold = bold and self._devanagari_available and DEVANAGARI_BOLD_FONT.exists()
+        style = "B" if has_bold else ""
         self.set_font(font_name, style, size)
         kw = {}
         if new_x is not None:
@@ -117,7 +116,9 @@ class HisaabPDF(FPDF):
     def header(self):
         self.set_font(self._latin_font, "", 10)
         self.set_text_color(30, 58, 95)  # brand navy
-        self.cell(0, 10, "HISAAB | Wage Record / Hisaab", align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.cell(
+            0, 10, "HISAAB | Wage Record / Hisaab", align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT
+        )
         self.ln(2)
         self.set_draw_color(30, 58, 95)
         self.set_line_width(0.5)
@@ -167,8 +168,14 @@ def generate_dispute_notice(
     # ── Title ─────────────────────────────────────────────────────────────
     pdf.set_font(font, "", 16)
     pdf.set_text_color(30, 58, 95)
-    pdf.cell(0, 12, "WAGE DISPUTE NOTICE / Mazaduri Vivad Suchna",
-             align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(
+        0,
+        12,
+        "WAGE DISPUTE NOTICE / Mazaduri Vivad Suchna",
+        align="C",
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
     pdf.ln(4)
 
     # ── Hindi / Marathi body ──────────────────────────────────────────────
@@ -182,7 +189,8 @@ def generate_dispute_notice(
                 f"एकूण कमाई: Rs.{total_earned:,.0f}\n"
                 f"एकूण मिळालेले: Rs.{total_paid:,.0f}\n"
                 f"थकबाकी रक्कम: Rs.{pending:,.0f}\n\n"
-                f"कृपया ही रक्कम 15 दिवसांच्या आत द्यावी."
+                f"कृपया ही रक्कम 15 दिवसांच्या आत द्यावी "
+                f"(वेतन संहिता, 2019 अंतर्गत वेळेवर वेतन देय आहे)."
             )
         else:
             notice_devanagari = (
@@ -193,7 +201,8 @@ def generate_dispute_notice(
                 f"कुल अर्जित: Rs.{total_earned:,.0f}\n"
                 f"कुल प्राप्त: Rs.{total_paid:,.0f}\n"
                 f"बकाया राशि: Rs.{pending:,.0f}\n\n"
-                f"कृपया यह राशि 15 दिनों के भीतर चुकाएं।"
+                f"कृपया यह राशि 15 दिनों के भीतर चुकाएं "
+                f"(वेतन संहिता, 2019 के अंतर्गत समय पर भुगतान अपेक्षित है)।"
             )
         pdf.set_font(font, "", 11)
         pdf.set_text_color(0, 0, 0)
@@ -219,8 +228,8 @@ def generate_dispute_notice(
         f"Total earned: INR {total_earned:,.2f}\n"
         f"Total paid:   INR {total_paid:,.2f}\n"
         f"Balance due:  INR {pending:,.2f}\n\n"
-        f"Please settle within 15 days. Non-payment may result in a formal complaint "
-        f"to the Labour Commissioner."
+        f"Please settle within 15 days. Non-payment of earned wages violates the "
+        f"Code on Wages, 2019 and may be referred to the appropriate Labour Authority."
     )
     pdf.multi_cell(0, 7, notice_en, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(6)
@@ -245,8 +254,7 @@ def generate_dispute_notice(
 
     # ── Signature ─────────────────────────────────────────────────────────
     pdf.set_font(font, "", 11)
-    pdf.cell(0, 7, f"Worker signature: __________________",
-             new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(0, 7, "Worker signature: __________________", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.cell(0, 7, f"Name: {worker_name}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.cell(0, 7, f"Date: {today}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(8)
@@ -283,8 +291,9 @@ def generate_wage_receipt(
 
     pdf.set_font(font, "", 16)
     pdf.set_text_color(45, 125, 70)  # green
-    pdf.cell(0, 12, "WAGE RECEIPT / Mazaduri Raseed",
-             align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(
+        0, 12, "WAGE RECEIPT / Mazaduri Raseed", align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT
+    )
     pdf.ln(6)
 
     pdf.set_font(font, "", 11)

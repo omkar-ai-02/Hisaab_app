@@ -1,0 +1,59 @@
+[
+  {
+    "id": "pmjjby_what_is",
+    "scheme": "pmjjby",
+    "intent": "what_is",
+    "question_variants": {
+      "en": ["What is PMJJBY life insurance scheme?"],
+      "hi": ["PMJJBY जीवन ज्योति बीमा योजना क्या है?"],
+      "mr": ["PMJJBY जीवन ज्योती विमा योजना काय आहे?"]
+    },
+    "spoken_en": "PMJJBY is a central government renewable life insurance scheme providing ₹2 lakh cover on death due to any cause for bank account holders. As of Nov 2026, see jansuraksha.gov.in.",
+    "spoken_hi": "PMJJBY सरकारी जीवन बीमा योजना है, जिसमें किसी भी कारण मृत्यु होने पर ₹2 लाख का कवर मिलता है। नवंबर 2026 तक, jansuraksha.gov.in देखें।",
+    "spoken_mr": "PMJJBY ही सरकारी जीवन विमा योजना असून कोणत्याही कारणाने मृत्यू झाल्यास ₹2 लाखांचे विमा संरक्षण मिळते. नोव्हेंबर 2026 पर्यंत, jansuraksha.gov.in पहा.",
+    "long_text_en": "Pradhan Mantri Jeevan Jyoti Bima Yojana (PMJJBY) offers a 1-year renewable life cover of ₹2,00,000 for death due to any reason, running June 1 to May 31 each year (30-day initial lien except accidents).",
+    "source_url": "https://jansuraksha.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "pmjjby_eligibility",
+    "scheme": "pmjjby",
+    "intent": "eligibility",
+    "question_variants": {
+      "en": ["Who can join PMJJBY and what is the age limit?"],
+      "hi": ["PMJJBY बीमा कौन ले सकता है और उम्र कितनी होनी चाहिए?"],
+      "mr": ["PMJJBY साठी वयोमर्यादा आणि पात्रता काय आहे?"]
+    },
+    "spoken_en": "Bank or post office savings account holders aged 18 to 50 can join and renew cover up to age 55. Confirm with your bank or jansuraksha.gov.in.",
+    "spoken_hi": "18 से 50 साल के बैंक या पोस्ट ऑफिस खाताधारक PMJJBY ले सकते हैं और 55 साल तक नवीनीकरण करा सकते हैं। बैंक या jansuraksha.gov.in देखें।",
+    "spoken_mr": "18 ते 50 वयोगटातील बँक किंवा पोस्ट ऑफिस खातेधारक यात सामील होऊन 55 वर्षांपर्यंत नूतनीकरण करू शकतात. बँक किंवा jansuraksha.gov.in वर खात्री करा.",
+    "long_text_en": "Joining age: 18 to 50 years with an individual savings bank or post office account and Aadhaar consent for auto-debit; risk cover can be renewed annually up to age 55.",
+    "source_url": "https://jansuraksha.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "pmjjby_cost",
+    "scheme": "pmjjby",
+    "intent": "cost",
+    "question_variants": {
+      "en": ["How much is PMJJBY premium?", "PMJJBY cost per year"],
+      "hi": ["PMJJBY का सालाना प्रीमियम कितना है?", "जीवन ज्योति बीमा में कितने पैसे कटते हैं?"],
+      "mr": ["PMJJBY चा वार्षिक हप्ता किती आहे?"]
+    },
+    "spoken_en": "The PMJJBY annual premium is ₹436 per year (pro-rated if joining later in the June–May cycle), auto-debited from your bank account. Toll-free helpline: 1800-180-1111.",
+    "spoken_hi": "PMJJBY का सालाना प्रीमियम ₹436 है जो बैंक खाते से ऑटो-डेबिट होता है। टोल-फ्री हेल्पलाइन 1800-180-1111 है या jansuraksha.gov.in देखें।",
+    "spoken_mr": "PMJJBY चा वार्षिक हप्ता ₹436 असून बँक खात्यातून ऑटो-डेबिट होतो. टोल-फ्री हेल्पलाइन 1800-180-1111 किंवा jansuraksha.gov.in पहा.",
+    "long_text_en": "Annual premium: ₹436 (June–Aug ₹436; Sep–Nov ₹342; Dec–Feb ₹228; Mar–May ₹114). Toll-free JanSuraksha helpline: 1800-180-1111.",
+    "source_url": "https://jansuraksha.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  }
+]

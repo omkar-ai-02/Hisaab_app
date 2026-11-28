@@ -1,0 +1,59 @@
+[
+  {
+    "id": "ayushman_what_is",
+    "scheme": "ayushman_bharat",
+    "intent": "what_is",
+    "question_variants": {
+      "en": ["What is Ayushman Bharat PM-JAY?", "What is Ayushman card health cover?"],
+      "hi": ["आयुष्मान भारत PM-JAY कार्ड क्या है?", "आयुष्मान योजना क्या है?"],
+      "mr": ["आयुष्मान भारत PM-JAY कार्ड काय आहे?", "आयुष्मान योजना काय आहे?"]
+    },
+    "spoken_en": "Ayushman Bharat PM-JAY gives cashless hospital cover up to ₹5 lakh per eligible family per year for secondary and tertiary care. Seniors aged 70 plus also qualify via Vay Vandana card. Check pmjay.gov.in.",
+    "spoken_hi": "आयुष्मान भारत PM-JAY पात्र परिवारों को सालाना ₹5 लाख तक मुफ्त अस्पताल इलाज देता है। 70 साल या अधिक के बुजुर्ग भी पात्र हैं। pmjay.gov.in देखें।",
+    "spoken_mr": "आयुष्मान भारत PM-JAY पात्र कुटुंबांना वर्षाला ₹5 लाखांपर्यंत मोफत रुग्णालय उपचार देते. 70 वर्षांवरील सर्व ज्येष्ठ नागरिकही पात्र आहेत. pmjay.gov.in पहा.",
+    "long_text_en": "AB PM-JAY provides cashless hospitalization up to ₹5 lakh per family per year at empanelled public and private hospitals across India. Expanded to cover all senior citizens aged 70+ regardless of income (separate/top-up ₹5 lakh cover).",
+    "source_url": "https://pmjay.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "ayushman_eligibility",
+    "scheme": "ayushman_bharat",
+    "intent": "eligibility",
+    "question_variants": {
+      "en": ["Who is eligible for Ayushman Bharat card?", "Can 70 year senior get Ayushman?"],
+      "hi": ["आयुष्मान कार्ड के लिए कौन पात्र है?", "क्या 70 साल के बुजुर्ग बनवा सकते हैं?"],
+      "mr": ["आयुष्मान कार्डसाठी पात्रता काय आहे?"]
+    },
+    "spoken_en": "Families listed under SECC deprivation criteria qualify with no age cap, and all citizens aged 70 or older qualify regardless of income. Verify status on pmjay.gov.in or call 14555.",
+    "spoken_hi": "SECC सूची में शामिल परिवार बिना उम्र सीमा के पात्र हैं, और 70 साल से ऊपर सभी बुजुर्ग आय की परवाह किए बिना पात्र हैं। pmjay.gov.in या 14555 पर जांचें।",
+    "spoken_mr": "SECC यादीतील कुटुंबे वयाच्या मर्यादेशिवाय पात्र आहेत, आणि 70 वर्षांवरील सर्व नागरिक उत्पन्नाची अट न राहता पात्र आहेत. pmjay.gov.in किंवा 14555 वर तपासा.",
+    "long_text_en": "Standard PM-JAY covers socio-economically eligible SECC 2011 families (no family-size or age cap). Separately, all Indian citizens aged 70+ qualify for Ayushman Vay Vandana cover regardless of income.",
+    "source_url": "https://pmjay.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "ayushman_helpline",
+    "scheme": "ayushman_bharat",
+    "intent": "helpline",
+    "question_variants": {
+      "en": ["How to check Ayushman card or call helpline?"],
+      "hi": ["आयुष्मान कार्ड कैसे चेक करें, हेल्पलाइन नंबर क्या है?"],
+      "mr": ["आयुष्मान कार्ड कसे तपासावे, हेल्पलाइन क्रमांक कोणता?"]
+    },
+    "spoken_en": "Check eligibility on pmjay.gov.in or the Ayushman app using Aadhaar e-KYC, or call the 24-hour helpline 14555.",
+    "spoken_hi": "pmjay.gov.in या आयुष्मान ऐप पर आधार e-KYC से पात्रता जांचें, या 24 घंटे टोल-फ्री नंबर 14555 पर कॉल करें।",
+    "spoken_mr": "pmjay.gov.in किंवा आयुष्मान ॲपवर आधार e-KYC ने पात्रता तपासा, किंवा 14555 या हेल्पलाइनवर कॉल करा.",
+    "long_text_en": "Verify eligibility, check empanelled hospitals, or apply via pmjay.gov.in, the official Ayushman App (Aadhaar e-KYC), CSC, or 24x7 toll-free helpline 14555.",
+    "source_url": "https://pmjay.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  }
+]

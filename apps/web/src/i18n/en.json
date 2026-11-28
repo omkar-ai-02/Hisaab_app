@@ -96,7 +96,31 @@
   "schemes": {
     "title": "Government Schemes",
     "subtitle": "Check which schemes you qualify for",
-    "disclaimer": "This information is from official government sources. Please confirm with the relevant government office."
+    "disclaimer": "Information comes from official portals. Confirm eligibility at a CSC or government office before applying.",
+    "elig_title": "Am I eligible?",
+    "age_label": "Age (years)",
+    "income_label": "Monthly income (₹)",
+    "work_label": "Work type",
+    "occ_domestic": "Domestic work",
+    "occ_construction": "Construction",
+    "occ_vendor": "Street vending",
+    "occ_delivery": "Delivery / Gig",
+    "bocw_days_label": "Construction days in last 12 months",
+    "yes": "Yes",
+    "no": "No",
+    "not_sure": "Not sure",
+    "remember_opt_in": "Save my answers on this phone (off by default)",
+    "check_btn": "Check eligibility",
+    "helpline": "Helpline",
+    "min_wage_title": "State Minimum Wages",
+    "unverified_badge": "Unverified — check portal",
+    "name_e_shram": "e-Shram Card (NDUW)",
+    "name_pm_sym": "PM-SYM Pension (₹3,000/mo)",
+    "name_pmjjby": "PMJJBY Life Cover (₹436/yr)",
+    "name_pmsby": "PMSBY Accident Cover (₹20/yr)",
+    "name_ayushman": "Ayushman Bharat (₹5L/yr)",
+    "name_bocw": "BOCW Construction Board",
+    "name_min_wage": "Code on Wages / Minimum Wage"
   },
   "notice": {
     "title": "Dispute Notice",
@@ -114,6 +138,11 @@
     "saved": "Saved",
     "back": "Back",
     "logout": "Logout"
+  },
+  "voice": {
+    "listening": "Listening",
+    "thinking": "Thinking…",
+    "speaking": "Speaking"
   },
   "errors": {
     "voice_unavailable": "Voice service unavailable. Please type instead.",

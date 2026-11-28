@@ -282,7 +282,7 @@ def build_llm(settings: AgentSettings) -> tuple[llm.FallbackAdapter, list[str]]:
 
     candidates: list[tuple[str, llm.LLM]] = []
 
-    # ── 1. Groq ──────────────────────────────────────────────────────────
+    # ── 1. Groq primary (qwen/qwen3.8-27b — highest field & amount acc) ──
     if settings.groq_enabled and settings.groq_api_key:
         candidates.append(
             (
@@ -290,11 +290,8 @@ def build_llm(settings: AgentSettings) -> tuple[llm.FallbackAdapter, list[str]]:
                 _build_groq_llm(settings, settings.groq_primary_model),
             )
         )
-        sec = settings.groq_secondary_model
-        if sec and sec != settings.groq_primary_model:
-            candidates.append((f"groq:{sec}", _build_groq_llm(settings, sec)))
 
-    # ── 2. Sarvam LLM ────────────────────────────────────────────────────
+    # ── 2. Sarvam LLM (sarvam-105b-conversations — best tool acc & p50) ───
     if settings.sarvam_llm_enabled:
         candidates.append(
             (
@@ -305,6 +302,12 @@ def build_llm(settings: AgentSettings) -> tuple[llm.FallbackAdapter, list[str]]:
                 ),
             )
         )
+
+    # ── 3. Groq secondary (openai/gpt-oss-20b — lowest eval score, last) ─
+    if settings.groq_enabled and settings.groq_api_key:
+        sec = settings.groq_secondary_model
+        if sec and sec != settings.groq_primary_model:
+            candidates.append((f"groq:{sec}", _build_groq_llm(settings, sec)))
 
     # ── 3. OpenRouter ────────────────────────────────────────────────────
     if settings.openrouter_enabled and settings.openrouter_api_key:

@@ -364,6 +364,50 @@ CREATE TRIGGER ledger_entries_updated_at
   BEFORE UPDATE ON ledger_entries
   FOR EACH ROW EXECUTE FUNCTION set_updated_at()
 """,
+    # ── Phase 4 KB vector search RPC ────────────────────────────────────────
+    """
+CREATE OR REPLACE FUNCTION match_kb_chunks(
+  query_embedding VECTOR(384),
+  filter_scheme   TEXT DEFAULT NULL,
+  filter_lang     TEXT DEFAULT NULL,
+  match_count     INT DEFAULT 5
+)
+RETURNS TABLE (
+  id             UUID,
+  card_id        TEXT,
+  scheme         TEXT,
+  intent         TEXT,
+  language       TEXT,
+  source_url     TEXT,
+  chunk_text     TEXT,
+  verified       BOOLEAN,
+  last_verified  DATE,
+  similarity     FLOAT
+)
+LANGUAGE plpgsql SECURITY INVOKER AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    k.id,
+    k.card_id,
+    k.scheme,
+    k.intent,
+    k.language,
+    k.source_url,
+    k.chunk_text,
+    k.verified,
+    k.last_verified,
+    1.0 - (k.embedding <=> query_embedding)::FLOAT AS similarity
+  FROM kb_chunks k
+  WHERE k.embedding IS NOT NULL
+    AND (filter_scheme IS NULL OR k.scheme = filter_scheme)
+    AND (filter_lang IS NULL OR k.language = filter_lang)
+  ORDER BY k.embedding <=> query_embedding
+  LIMIT match_count;
+END;
+$$
+""",
+    "GRANT EXECUTE ON FUNCTION match_kb_chunks TO authenticated, anon",
 ]
 
 

@@ -90,7 +90,8 @@ def verify_supabase_jwt(authorization: str = Header(...)) -> dict:
 
 class LiveKitTokenRequest(BaseModel):
     room_name: str | None = None
-    language: str = Field(default="hi", pattern="^(hi|mr|en|hinglish)$")
+    language: str = Field(default="hi", pattern="^(hi|mr|en|hi-mix|hinglish)$")
+    greet: bool = True
 
 
 class LiveKitTokenResponse(BaseModel):
@@ -126,6 +127,7 @@ async def mint_livekit_token(
         supabase_jwt=supabase_jwt,
         room_name=body.room_name,
         language=body.language,
+        greet=body.greet,
     )
 
     return LiveKitTokenResponse(

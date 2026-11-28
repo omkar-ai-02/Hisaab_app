@@ -1,22 +1,34 @@
-# Phase 3 Text Eval Results
+# Phase 3 & Phase 4 Eval Results
+
+## Phase 3 Text Eval (9-Tool Prompt Budget: `1671` avg tokens / `1711` est max)
 
 > Mode: `live` | Dataset: `54` utterances (`hi`, `mr`, `hi-mix`, `en`, including `8` adversarial cases).  
 > Hindi and Marathi labels in `tests/eval/utterances.jsonl` are marked `needs_native_review: true`.
 
 | Model | Language | N | Tool Acc | Field Exact | Amount Acc | Adversarial Gate | p50 (ms) | p95 (ms) | Avg Prompt Tokens |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `qwen/qwen3.8-27b` | `hi` | 17 | 88% | 71% | 90% | 100% | 396 | 589 | 1305 |
-| `qwen/qwen3.8-27b` | `mr` | 15 | 80% | 67% | 75% | 100% | 302 | 658 | 1305 |
-| `qwen/qwen3.8-27b` | `hi-mix` | 14 | 100% | 93% | 100% | 100% | 311 | 475 | 1305 |
-| `qwen/qwen3.8-27b` | `en` | 8 | 100% | 75% | 100% | 100% | 336 | 463 | 1296 |
-| **`qwen/qwen3.8-27b`** | **ALL** | **54** | **91%** | **76%** | **89%** | **100%** | **346** | **593** | **1304** |
-| `openai/gpt-oss-20b` | `hi` | 17 | 88% | 53% | 80% | 100% | 479 | 725 | 712 |
-| `openai/gpt-oss-20b` | `mr` | 15 | 80% | 53% | 62% | 100% | 443 | 560 | 714 |
-| `openai/gpt-oss-20b` | `hi-mix` | 14 | 86% | 64% | 71% | 100% | 472 | 589 | 716 |
-| `openai/gpt-oss-20b` | `en` | 8 | 100% | 88% | 100% | 100% | 427 | 477 | 708 |
-| **`openai/gpt-oss-20b`** | **ALL** | **54** | **87%** | **61%** | **75%** | **100%** | **467** | **618** | **713** |
-| `sarvam-105b-conversations` | `hi` | 17 | 94% | 59% | 80% | 100% | 185 | 248 | 1120 |
-| `sarvam-105b-conversations` | `mr` | 15 | 93% | 53% | 75% | 100% | 181 | 216 | 1120 |
-| `sarvam-105b-conversations` | `hi-mix` | 14 | 100% | 86% | 100% | 100% | 156 | 213 | 1125 |
-| `sarvam-105b-conversations` | `en` | 8 | 100% | 100% | 100% | 100% | 194 | 238 | 1117 |
-| **`sarvam-105b-conversations`** | **ALL** | **54** | **96%** | **70%** | **86%** | **100%** | **178** | **241** | **1121** |
+| `sarvam-105b-conversations` | `hi` | 17 | 100% | 94% | 90% | 100% | 207 | 250 | 1670 |
+| `sarvam-105b-conversations` | `mr` | 15 | 100% | 93% | 88% | 100% | 183 | 236 | 1670 |
+| `sarvam-105b-conversations` | `hi-mix` | 14 | 93% | 86% | 86% | 75% | 262 | 398 | 1675 |
+| `sarvam-105b-conversations` | `en` | 8 | 100% | 100% | 100% | 100% | 364 | 394 | 1667 |
+| **`sarvam-105b-conversations`** | **ALL** | **54** | **98%** | **93%** | **89%** | **88%** | **209** | **374** | **1671** |
+
+---
+
+## Phase 4 Schemes, Eligibility & Embedder Eval (`tests/eval/run_phase4_eval.py`)
+
+> Mode: `live` (`sarvam-105b-conversations`) + offline KB retrieval / rules engine (`needs_native_review: true` on Hindi/Marathi QA cards & rules).
+
+| Component | Dataset | Result | Latency | Notes |
+|---|---|---|---|---|
+| Scheme Retrieval (`routed_lexical`) | `N=40` (`35` in-KB + `5` out-of-KB) | **Hit@1 `30/35` (`86%`)**, **Hit@3 `35/35` (`100%`)**, **Refusal `5/5` (`100%`)** | p50 `5.63 ms`, p95 `6.41 ms` | Zero wrong citations on out-of-KB prompts |
+| Deterministic Rules Engine | `N=30` worker profiles | **`30/30` (`100%`)** | <1 ms | Covers e-Shram, PM-SYM, PMJJBY, PMSBY, Ayushman 70+, MAHABOCW |
+| Live Tool Routing (`sarvam-105b-conversations`) | `N=5` multilingual scheme/wage queries | **`4/5` (`80%`)** | Live API | Prompt + all `9` schemas = `1711` est tokens (`<= 1800` limit) |
+
+### Embedder RSS Benchmark (Windows worker process + Silero VAD baseline)
+
+| Backend | VAD RSS | Total RSS | Fits `512Mi` Container | Model Load | Query p50 | Hit@1 / Hit@3 |
+|---|---:|---:|:---:|---:|---:|---:|
+| `lexical_routed` (`routed_lexical`, **selected**) | 153.7 MB | **153.8 MB** | **Yes** | **0.2 ms** | **0.58 ms** | `86%` / **`100%`** |
+| `fastembed` (`paraphrase-multilingual-MiniLM-L12-v2`) | 153.7 MB | 825.5 MB | No (>512Mi) | 34,598 ms | 22.53 ms | `77%` / `97%` |
+| `fastembed` (`intfloat/multilingual-e5-small`) | 153.7 MB | 1178.8 MB | No (>512Mi) | 45,130 ms | 24.13 ms | `89%` / `100%` |

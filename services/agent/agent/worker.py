@@ -202,6 +202,8 @@ async def entrypoint(ctx: JobContext) -> None:
         language=user_ctx.language,
         employers_cache=employers_list,
         room=ctx.room,
+        embedding_backend=settings.embedding_backend,
+        enable_rag_tier2=settings.enable_rag_tier2,
     )
     pipeline = build_pipeline(
         settings, user_ctx.language, vad_instance=vad_model, keyterms=employer_names
@@ -215,6 +217,7 @@ async def entrypoint(ctx: JobContext) -> None:
         tools_state=tools_state,
         employer_names=employer_names,
     )
+    agent.should_greet = getattr(user_ctx, "initial_greet", True)
     session = _create_session(settings, pipeline, vad_model)
     tracker = SessionMetricsTracker(
         user_ctx=user_ctx,
@@ -251,7 +254,7 @@ async def entrypoint(ctx: JobContext) -> None:
     tts_cap_hit = False
     closing = asyncio.Event()
 
-    # Listen for refreshed Supabase JWT pushed via participant attributes (never log attributes)
+    # Listen for refreshed Supabase JWT & greet trigger via participant attributes
     def _on_attributes_changed(
         changed_attributes: dict[str, str], participant: rtc.Participant
     ) -> None:
@@ -260,8 +263,26 @@ async def entrypoint(ctx: JobContext) -> None:
         new_token = extract_token_from_attributes(changed_attributes)
         if new_token:
             user_ctx.update_token(new_token)
+        if changed_attributes.get("greet") == "true" and not agent.greeted:
+            agent.should_greet = True
+            asyncio.create_task(agent.maybe_play_greeting())
+
+    def _on_participant_disconnected(participant: rtc.RemoteParticipant) -> None:
+        if console:
+            return
+        remaining_humans = [
+            p
+            for p in ctx.room.remote_participants.values()
+            if p.identity != participant.identity
+            and getattr(p, "kind", None) != rtc.ParticipantKind.AGENT
+            and not str(getattr(p, "identity", "")).startswith("agent-")
+        ]
+        if not remaining_humans:
+            logger.info("User left room=%s; shutting down job", ctx.room.name)
+            closing.set()
 
     ctx.room.on("participant_attributes_changed", _on_attributes_changed)
+    ctx.room.on("participant_disconnected", _on_participant_disconnected)
 
     @session.on("user_state_changed")
     def _on_user_state(ev: UserStateChangedEvent) -> None:
@@ -315,9 +336,12 @@ async def entrypoint(ctx: JobContext) -> None:
             )
             if (now - last_activity_at) >= idle_limit:
                 logger.info("Idle timeout (%.0fs) reached", idle_limit)
-                msg = POLITE_IDLE_MSG.get(agent.current_language, POLITE_IDLE_MSG["hi"])
-                with contextlib.suppress(Exception):
-                    await say_cached_or_tts(session, "idle_timeout", msg, agent.current_language)
+                if user_has_spoken:
+                    msg = POLITE_IDLE_MSG.get(agent.current_language, POLITE_IDLE_MSG["hi"])
+                    with contextlib.suppress(Exception):
+                        await say_cached_or_tts(
+                            session, "idle_timeout", msg, agent.current_language
+                        )
                 closing.set()
                 break
 

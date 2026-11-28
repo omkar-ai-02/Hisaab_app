@@ -12,20 +12,20 @@ from app.config import Settings, SettingsError, load_settings
 
 
 class TestAPIConfig:
-    def test_loads_from_explicit_temp_env_file(
-        self, tmp_path: Path, clean_api_env: None
-    ) -> None:
+    def test_loads_from_explicit_temp_env_file(self, tmp_path: Path, clean_api_env: None) -> None:
         """(a) Settings loads cleanly from a temp .env file passed explicitly."""
         env_file = tmp_path / ".env.test"
         env_file.write_text(
-            "\n".join([
-                "SUPABASE_URL=https://example.supabase.co",
-                "SUPABASE_ANON_KEY=anon_test_123",
-                "SUPABASE_SERVICE_KEY=service_test_456",
-                "LIVEKIT_URL=wss://example.livekit.cloud",
-                "LIVEKIT_API_KEY=lk_key_123",
-                "LIVEKIT_API_SECRET=lk_secret_456",
-            ]),
+            "\n".join(
+                [
+                    "SUPABASE_URL=https://example.supabase.co",
+                    "SUPABASE_ANON_KEY=anon_test_123",
+                    "SUPABASE_SERVICE_KEY=service_test_456",
+                    "LIVEKIT_URL=wss://example.livekit.cloud",
+                    "LIVEKIT_API_KEY=lk_key_123",
+                    "LIVEKIT_API_SECRET=lk_secret_456",
+                ]
+            ),
             encoding="utf-8",
         )
 
@@ -45,14 +45,16 @@ class TestAPIConfig:
         """Real OS env vars (Render/Docker) must override .env file values."""
         env_file = tmp_path / ".env.test"
         env_file.write_text(
-            "\n".join([
-                "SUPABASE_URL=https://from-file.supabase.co",
-                "SUPABASE_ANON_KEY=anon_file",
-                "SUPABASE_SERVICE_KEY=service_file",
-                "LIVEKIT_URL=wss://from-file.livekit.cloud",
-                "LIVEKIT_API_KEY=lk_file",
-                "LIVEKIT_API_SECRET=lk_secret_file",
-            ]),
+            "\n".join(
+                [
+                    "SUPABASE_URL=https://from-file.supabase.co",
+                    "SUPABASE_ANON_KEY=anon_file",
+                    "SUPABASE_SERVICE_KEY=service_file",
+                    "LIVEKIT_URL=wss://from-file.livekit.cloud",
+                    "LIVEKIT_API_KEY=lk_file",
+                    "LIVEKIT_API_SECRET=lk_secret_file",
+                ]
+            ),
             encoding="utf-8",
         )
         monkeypatch.setenv("LIVEKIT_URL", "wss://from-env.livekit.cloud")

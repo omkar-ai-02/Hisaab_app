@@ -1,0 +1,40 @@
+[
+  {
+    "id": "pmsby_what_is",
+    "scheme": "pmsby",
+    "intent": "what_is",
+    "question_variants": {
+      "en": ["What is PMSBY accident insurance?"],
+      "hi": ["PMSBY सुरक्षा बीमा योजना क्या है?", "₹20 वाला बीमा क्या है?"],
+      "mr": ["PMSBY सुरक्षा विमा योजना काय आहे?", "20 रुपयांचा अपघात विमा काय आहे?"]
+    },
+    "spoken_en": "PMSBY is a ₹20 per year accidental insurance scheme giving ₹2 lakh for accidental death or total disability and ₹1 lakh for partial disability. Check jansuraksha.gov.in.",
+    "spoken_hi": "PMSBY ₹20 सालाना वाला सरकारी दुर्घटना बीमा है। इसमें दुर्घटना मृत्यु या पूर्ण दिव्यांगता पर ₹2 लाख और आंशिक पर ₹1 लाख कवर मिलता है। jansuraksha.gov.in देखें।",
+    "spoken_mr": "PMSBY हा ₹20 वार्षिक अपघात विमा असून अपघाती मृत्यू किंवा पूर्ण अपंगत्वावर ₹2 लाख व अंशतः अपंगत्वावर ₹1 लाख मिळतात. jansuraksha.gov.in पहा.",
+    "long_text_en": "Pradhan Mantri Suraksha Bima Yojana (PMSBY) provides 1-year accidental death/disability cover (June 1–May 31): ₹2,00,000 for death or total irrecoverable disability; ₹1,00,000 for partial disability.",
+    "source_url": "https://jansuraksha.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "pmsby_eligibility",
+    "scheme": "pmsby",
+    "intent": "eligibility",
+    "question_variants": {
+      "en": ["Who can join PMSBY?", "PMSBY age limit and bank requirement"],
+      "hi": ["PMSBY दुर्घटना बीमा कौन ले सकता है?"],
+      "mr": ["PMSBY साठी वय आणि पात्रता काय आहे?"]
+    },
+    "spoken_en": "Savings bank or post office account holders aged 18 to 70 can join for ₹20 per year via their bank or CSC. Helpline 1800-180-1111.",
+    "spoken_hi": "18 से 70 साल के बैंक या पोस्ट ऑफिस खाताधारक ₹20 सालाना में बैंक से PMSBY जुड़ सकते हैं। हेल्पलाइन 1800-180-1111।",
+    "spoken_mr": "18 ते 70 वयोगटातील बँक किंवा पोस्ट ऑफिस खातेधारक ₹20 प्रति वर्ष भरून बँकेद्वारे सामील होऊ शकतात. हेल्पलाइन 1800-180-1111.",
+    "long_text_en": "Eligibility: Age 18–70 years with a savings bank or post office account. Premium ₹20/year auto-debited by the bank. JanSuraksha toll-free helpline: 1800-180-1111.",
+    "source_url": "https://jansuraksha.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  }
+]

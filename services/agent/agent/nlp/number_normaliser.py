@@ -378,7 +378,13 @@ def extract_all_numbers(text: str) -> set[Decimal]:
     return found
 
 
-def number_in_transcript(value: Decimal | float | int, allowed: set[Decimal]) -> bool:
+def number_in_transcript(value: Decimal | float | int | str, allowed: set[Decimal]) -> bool:
     """Return True if `value` matches any Decimal in `allowed` (handles -value for adjustments)."""
-    target = _to_decimal(abs(Decimal(str(value))))
+    try:
+        dec = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError, TypeError):
+        return False
+    if not dec.is_finite():
+        return False
+    target = _to_decimal(abs(dec))
     return any(a == target for a in allowed)

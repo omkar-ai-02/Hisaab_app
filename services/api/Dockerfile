@@ -30,7 +30,9 @@ COPY --from=builder /install /usr/local
 # Copy application code
 COPY services/api/app ./app
 COPY packages/shared ./packages/shared
+COPY services/agent/agent/rag ./packages/shared/rag
 COPY fonts ./fonts
+COPY kb ./kb
 
 # Non-root user for security
 RUN useradd -m -u 1001 hisaab && chown -R hisaab /app

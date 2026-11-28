@@ -23,16 +23,17 @@ from agent._schemas import Language
 from agent.audio_cache import say_cached_or_tts
 from agent.config import AgentSettings
 from agent.nlp.language_detector import detect_language
+from agent.rag.retriever import redact_sensitive_ids
 from agent.tools import HisaabTools, LedgerSessionState, build_compact_tools_prompt
 from agent.voice_pipeline import to_bcp47, tts_profile_for_language
 
 logger = logging.getLogger("hisaab.agent.core")
 
 GREETINGS: dict[str, str] = {
-    "hi": "नमस्ते {name} जी, मैं हिसाब हूँ। आज किस काम का हिसाब लिखना है?",
-    "mr": "नमस्कार {name}, मी हिशोब बोलतोय. आज कोणत्या कामाची नोंद करायची आहे?",
-    "en": "Hello {name}, I am Hisaab. What work or wage would you like to record today?",
-    "hi-mix": "Namaste {name} ji, main Hisaab hoon. Aaj kis kaam ka hisaab likhna hai?",
+    "hi": "नमस्ते, बोलिए।",
+    "mr": "नमस्कार, सांगा.",
+    "en": "Hello, go ahead.",
+    "hi-mix": "नमस्ते, बोलिए।",
 }
 
 
@@ -78,23 +79,29 @@ class HisaabAgent(Agent):
         self.tools_state = tools_state
         self.transcript_turns: list[dict[str, str]] = []
         self.active_tts_model = tts_profile_for_language(settings, initial_language)[1]
+        self.should_greet: bool = True
+        self.greeted: bool = False
 
     def greeting_text(self) -> str:
-        tmpl = GREETINGS.get(self.current_language, GREETINGS["hi"])
-        return tmpl.format(name=self.display_name)
+        return GREETINGS.get(self.current_language, GREETINGS["hi"])
+
+    async def maybe_play_greeting(self) -> bool:
+        """Play the cached 2-3 word greeting at most once when allowed (`greet != 'false'`)."""
+        if self.greeted or not self.should_greet:
+            return False
+        self.greeted = True
+        await say_cached_or_tts(
+            self.session,
+            "greeting_default",
+            self.greeting_text(),
+            self.current_language,
+            allow_interruptions=True,
+        )
+        return True
 
     async def on_enter(self) -> None:
-        """Speak a short personalized greeting on session start (cached WAV when generic)."""
-        if self.display_name.strip().lower() in ("", "dost"):
-            await say_cached_or_tts(
-                self.session,
-                "greeting_default",
-                self.greeting_text(),
-                self.current_language,
-                allow_interruptions=True,
-            )
-            return
-        await self.session.say(self.greeting_text(), allow_interruptions=True)
+        """Speak cached greeting only on explicit first mic tap (never on prewarm/greet=false)."""
+        await self.maybe_play_greeting()
 
     async def on_user_turn_completed(
         self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage
@@ -112,7 +119,7 @@ class HisaabAgent(Agent):
             self.tools_state.last_user_transcript = text
             self.tools_state.language = detected.value
 
-        self.transcript_turns.append({"role": "user", "text": text})
+        self.transcript_turns.append({"role": "user", "text": redact_sensitive_ids(text)})
 
         if detected.value != self.current_language:
             self.current_language = detected.value

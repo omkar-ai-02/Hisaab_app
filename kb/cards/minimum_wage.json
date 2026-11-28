@@ -1,0 +1,59 @@
+[
+  {
+    "id": "minimum_wage_what_is",
+    "scheme": "minimum_wage",
+    "intent": "what_is",
+    "question_variants": {
+      "en": ["What law governs minimum wages in India now?", "What is Code on Wages 2019?"],
+      "hi": ["न्यूनतम मज़दूरी का नया कानून क्या है?", "Code on Wages 2019 क्या है?"],
+      "mr": ["किमान वेतन कायदा कोणता लागू आहे?", "वेतन संहिता 2019 काय आहे?"]
+    },
+    "spoken_en": "The Code on Wages, 2019 came into force on November 21, 2025, replacing older wage acts across India. State governments fix sector minimum rates. Check labour.gov.in.",
+    "spoken_hi": "वेतन संहिता, 2019 पूरे भारत में 21 नवंबर 2025 से लागू हो चुकी है और पुराने कानूनों की जगह लेती है। राज्य सरकारें न्यूनतम दरें तय करती हैं। labour.gov.in देखें।",
+    "spoken_mr": "वेतन संहिता, 2019 संपूर्ण भारतात 21 नोव्हेंबर 2025 पासून लागू झाली आहे. राज्य सरकारे किमान वेतन दर ठरवतात. अधिक माहिती labour.gov.in वर पहा.",
+    "long_text_en": "Brought into force nationwide on 21 November 2025 (with Central Rules notified May 8, 2026), the Code on Wages, 2019 replaced the Payment of Wages Act, 1936 and Minimum Wages Act, 1948, extending timely payment and wage protections to all employments. Specific central floor-wage amounts await central notification.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "minimum_wage_floor_wage",
+    "scheme": "minimum_wage",
+    "intent": "cost",
+    "question_variants": {
+      "en": ["What is the national floor wage under Code on Wages?"],
+      "hi": ["केंद्र सरकार का फ्लोर वेज कितना तय हुआ है?"],
+      "mr": ["केंद्र सरकारचे फ्लोअर वेज किती ठरवले आहे?"]
+    },
+    "spoken_en": "The Code on Wages Central Rules 2026 set the framework for fixing the national floor wage, but the central government has not notified a specific rupee amount yet. Check labour.gov.in.",
+    "spoken_hi": "वेतन संहिता नियम 2026 में फ्लोर वेज तय करने का तरीका बना है, पर केंद्र सरकार ने अभी तक कोई निश्चित रुपये राशि अधिसूचित नहीं की है। labour.gov.in देखें।",
+    "spoken_mr": "वेतन संहिता नियम 2026 मध्ये फ्लोअर वेजची पद्धत ठरवली आहे, परंतु केंद्र सरकारने अद्याप निश्चित रक्कम जाहीर केलेली नाही. labour.gov.in पहा.",
+    "long_text_en": "Rule 4 of Code on Wages (Central) Rules, 2026 (G.S.R. 343(E), May 8, 2026) sets the methodology for the national floor wage, but as of Nov 2026 no specific rupee floor wage rate has been notified.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "minimum_wage_how_to_apply",
+    "scheme": "minimum_wage",
+    "intent": "how_to_apply",
+    "question_variants": {
+      "en": ["Where can I complain if my employer pays less than minimum wage or refuses wages?"],
+      "hi": ["अगर मालिक कम मज़दूरी दे या पैसा रोके तो शिकायत कहाँ करें?"],
+      "mr": ["मालकाने कमी मजुरी दिली किंवा पैसे थकवले तर तक्रार कुठे करावी?"]
+    },
+    "spoken_en": "Under the Code on Wages, 2019 you can file a claim before the State Labour Commissioner or Inspector-cum-Facilitator with your work log. Consult your local labour office before legal action.",
+    "spoken_hi": "वेतन संहिता 2019 के तहत आप काम के रिकॉर्ड के साथ स्थानीय श्रम आयुक्त या लेबर ऑफिस में शिकायत दर्ज कर सकते हैं। कार्रवाई से पहले श्रम कार्यालय से सलाह लें।",
+    "spoken_mr": "वेतन संहिता 2019 अंतर्गत तुम्ही कामाच्या नोंदीसह स्थानिक कामगार आयुक्तांकडे तक्रार करू शकता. कायदेशीर पाऊल उचलण्यापूर्वी कामगार कार्यालयाशी संपर्क साधा.",
+    "long_text_en": "Keep written/logged dates, hours, and payments. Under the Code on Wages, 2019, unpaid wages or under-minimum-wage claims can be filed with the notified Authority or Labour Commissioner in your state.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  }
+]

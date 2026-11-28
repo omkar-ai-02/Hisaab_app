@@ -166,7 +166,8 @@ make test-unit  # number parser + fuzzy match only
 | `VITE_API_URL` | Vercel | FastAPI URL |
 | `VITE_PREWARM_MODE` | Vercel | `on_home` \| `on_tap` (invalid values warn and default to `on_home`) |
 | `PHONE_OTP_ENABLED` | Render | default `false` (needs DLT) |
-| `EMBEDDING_BACKEND` | Agent | `local` / `local-e5` / `hosted` |
+| `EMBEDDING_BACKEND` | Agent | `routed_lexical` (default, 154MB) / `fastembed-e5` / `fastembed-minilm` |
+| `ENABLE_RAG_TIER2` | Agent | `false` (`true` enables Supabase `match_kb_chunks` vector RPC) |
 | `DAILY_VOICE_MINUTES_CAP` | Agent | Per-user cap (default: 30) |
 
 ---
@@ -198,28 +199,29 @@ make test-unit  # number parser + fuzzy match only
 
 ## Cost Breakdown (all free tier)
 
-| Service | Free Tier | Usage |
+| Service | Free Tier / Intro Pricing | Usage |
 |---|---|---|
-| Supabase | 500MB DB, 50K MAU | Schema + pgvector |
-| LiveKit Cloud | 1,000 session-min/mo | Voice sessions |
-| OpenRouter | Various free models | LLM calls |
+| Supabase | 500MB DB, 50K MAU | Schema + pgvector (`kb_chunks`) |
+| LiveKit Cloud | 1,000 session-min/mo | Voice sessions (`empty_timeout=20s`) |
+| Groq | Free tier (`qwen3.8-27b`, `gpt-oss-20b`) | Primary + last-resort LLM |
+| Sarvam AI | `₹10/₹25` per 1M in/out tokens (`sarvam-105b-conversations`, check `dashboard.sarvam.ai`) | STT (`saaras:v3`), TTS (`bulbul:v3`), secondary LLM |
 | Render | 512MB, sleeps after 15min | FastAPI |
 | Vercel | Unlimited static | PWA |
-| ElevenLabs | 10K chars/mo | TTS fallback |
-| Sarvam AI | Check dashboard | STT/TTS |
-| **Total** | **\$0/mo** | **MVP** |
+| ElevenLabs | 10K chars/mo | STT/TTS fallback |
+| **Total** | **~₹0/mo MVP** | Cached greetings (`45` chars prebuilt), free tiers + metered Sarvam |
 
 ---
 
 ## Evaluation Results
 
-> Measured across `54` live utterances (`hi`, `mr`, `hi-mix`, `en`, including `8` adversarial cases). Full per-language breakdown in [docs/eval-results.md](docs/eval-results.md). Hindi/Marathi labels carry `needs_native_review: true`.
+> Measured across `54` live utterances (`hi`, `mr`, `hi-mix`, `en`, including `8` adversarial cases) plus Phase 4 retrieval (`N=40`) and rules-engine (`N=30`) suites. Full breakdown in [docs/eval-results.md](docs/eval-results.md). Hindi/Marathi labels carry `needs_native_review: true`.
 
-| Model | Tool Acc | Field Exact | Amount Acc | Adversarial Gate | p50 / p95 Latency | Avg Prompt Tokens |
+| Model / Module | Tool / Hit Acc | Field / Refusal Acc | Amount / Rules Acc | Adversarial Gate | p50 / p95 Latency | Prompt Tokens |
 |---|---:|---:|---:|---:|---:|---:|
-| `qwen/qwen3.8-27b` | 91% | 76% | 89% | 100% | 346ms / 593ms | 1304 |
-| `openai/gpt-oss-20b` | 87% | 61% | 75% | 100% | 467ms / 618ms | 713 |
-| `sarvam-105b-conversations` | 96% | 70% | 86% | 100% | 178ms / 241ms | 1121 |
+| `qwen/qwen3.8-27b` (6-tool baseline) | 91% | 76% | 89% | 100% | 346ms / 593ms | 1304 |
+| `openai/gpt-oss-20b` (6-tool baseline) | 87% | 61% | 75% | 100% | 467ms / 618ms | 713 |
+| `sarvam-105b-conversations` (9-tool Phase 4) | **98%** | **93%** | **89%** | 88% | **209ms / 374ms** | 1671 (`1711` max) |
+| Phase 4 Scheme RAG + Rules (`routed_lexical`) | **86% Hit@1 / 100% Hit@3** | **100% Refusal** (`5/5`) | **100% Rules** (`30/30`) | — | **5.63ms / 6.41ms** | 153.8 MB RSS |
 
 ---
 

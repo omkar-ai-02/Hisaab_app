@@ -43,12 +43,19 @@ Say (in Marathi):
 Expected:
 - Agent runs SQL `compute_dues()` (`NUMERIC` exact, never LLM math) and speaks the updated balance
 
-### 42s — Open `/ledger` & `/settings`
-- Tap **Ledger (`📋`)** -> show per-employer dues card, monthly summary, tap **Sharma madam** -> show entry history + **Audit trail (`🕒`)**
+### 42s — Voice schemes & minimum wage lookup (Phase 4)
+Say (Hindi):
+> *"मुझे कौन-सी सरकारी योजना मिल सकती है?"* -> agent runs `check_eligibility` (deterministic rules engine) and asks missing age/income/EPFO slots.
+Say (Marathi):
+> *"महाराष्ट्रात किमान वेतन किती आहे?"* -> agent runs `minimum_wage_lookup` and speaks verified Maharashtra Shops Zone I rates with portal URL (`verified: true`, zero invented numbers).
+
+### 50s — Open `/ledger`, `/schemes` & `/settings`
+- Tap **Ledger (`📋`)** -> show per-employer dues card, monthly summary, tap **Sharma madam** -> show entry history + **Audit trail (`🕒`)** + Download Wages Notice PDF (**Code on Wages, 2019**)
+- Tap **Schemes (`🛡️`)** -> show official eligibility check wizard, state minimum-wage lookup table (`Verified` vs `Needs official verification` badges), and official portal citations; note persistent mic bar stays live across routes without replaying greeting
 - Tap **Settings (`⚙️`)** -> show language toggle + 30-day **Save voice transcripts** opt-in toggle + **Delete my data**
 
-### 55s — Wrap
-> "Every number is verified against the user's transcript and computed in Postgres `NUMERIC` under Row-Level Security. Even the agent worker never holds `SUPABASE_SERVICE_KEY`."
+### 58s — Wrap
+> "Every number is verified against the user's transcript and computed in Postgres `NUMERIC` under Row-Level Security, and every scheme rule and minimum-wage rate is sourced from deterministic verified cards. Even the agent worker never holds `SUPABASE_SERVICE_KEY`."
 
 ---
 

@@ -329,6 +329,9 @@ def evaluate_model(model: str, cases: list[dict], *, mock: bool) -> dict:
         }
     )
 
+    misses: list[dict] = []
+    miss_cats: dict[str, int] = defaultdict(int)
+
     with httpx.Client() as client:
         for case in cases:
             if mock:
@@ -401,6 +404,35 @@ def evaluate_model(model: str, cases: list[dict], *, mock: bool) -> dict:
 
             if field_match:
                 st["field_ok"] += 1
+            else:
+                if not tool_match:
+                    cat = "tool_selection"
+                elif case.get("expected_date_offset") is not None:
+                    cat = "dates"
+                elif "hours" in exp_args or "days" in exp_args:
+                    cat = "hours_vs_days"
+                elif "employer" in exp_args and (
+                    pred_args.get("employer") != exp_args.get("employer")
+                ):
+                    cat = "honorifics_employer"
+                elif "entry_type" in exp_args and (
+                    pred_args.get("entry_type") != exp_args.get("entry_type")
+                ):
+                    cat = "entry_type"
+                else:
+                    cat = "amount_or_other"
+                miss_cats[cat] += 1
+                misses.append(
+                    {
+                        "id": case["id"],
+                        "lang": lang,
+                        "cat": cat,
+                        "exp_tool": exp_tool,
+                        "pred_tool": pred_tool,
+                        "exp_args": exp_args,
+                        "pred_args": pred_args,
+                    }
+                )
 
             if "amount" in exp_args or "stated_balance" in exp_args:
                 st["amount_n"] += 1
@@ -411,7 +443,12 @@ def evaluate_model(model: str, cases: list[dict], *, mock: bool) -> dict:
                 except Exception:
                     pass
 
-    return {"model": model, "per_lang": dict(per_lang)}
+    return {
+        "model": model,
+        "per_lang": dict(per_lang),
+        "miss_categories": dict(miss_cats),
+        "misses": misses,
+    }
 
 
 def write_markdown_report(results: list[dict], cases: list[dict], *, mock: bool) -> str:
@@ -489,6 +526,7 @@ def main() -> None:
     parser.add_argument("--model", default="qwen/qwen3.8-27b", help="Model ID or 'all'")
     parser.add_argument("--mock", action="store_true", help="Run offline deterministic check")
     parser.add_argument("--limit", type=int, default=0, help="Limit number of utterances")
+    parser.add_argument("--dump-misses", action="store_true", help="Print miss categories")
     args = parser.parse_args()
 
     cases = [
@@ -513,6 +551,15 @@ def main() -> None:
     md = write_markdown_report(results, cases, mock=args.mock)
     REPORT_PATH.write_text(md, encoding="utf-8")
     print(md)
+    if args.dump_misses:
+        for res in results:
+            print(f"\n=== Miss categories for {res['model']}: {res['miss_categories']} ===")
+            for m in res["misses"]:
+                print(
+                    f"  - [{m['lang']}] {m['id']} ({m['cat']}): "
+                    f"exp={m['exp_tool']}({m['exp_args']}) "
+                    f"got={m['pred_tool']}({m['pred_args']})"
+                )
 
 
 if __name__ == "__main__":

@@ -9,24 +9,23 @@ Or via pytest: pytest services/api/tests/test_pdf_devanagari.py -v
 
 from __future__ import annotations
 
-import os
+import importlib.util
 import sys
-import tempfile
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "services" / "api"))
 
-import pytest
-
 
 HINDI_TEXTS = [
-    "मज़दूरी विवाद सूचना",                      # Title
+    "मज़दूरी विवाद सूचना",  # Title
     "आज Sharma madam के यहाँ 4 घंटे काम किया",  # Mixed
-    "कुल बकाया: ₹2,500",                        # Amount
-    "कृपया 15 दिनों में भुगतान करें",             # Request
-    "राधा देवी",                                 # Name
+    "कुल बकाया: ₹2,500",  # Amount
+    "कृपया 15 दिनों में भुगतान करें",  # Request
+    "राधा देवी",  # Name
 ]
 
 MARATHI_TEXTS = [
@@ -37,25 +36,21 @@ MARATHI_TEXTS = [
 ]
 
 CONJUNCT_TEXTS = [
-    "क्ष",   # ksha — common conjunct
-    "त्र",   # tra
-    "श्र",   # shra
-    "ज्ञ",   # gya
-    "द्ध",   # ddha
+    "क्ष",  # ksha — common conjunct
+    "त्र",  # tra
+    "श्र",  # shra
+    "ज्ञ",  # gya
+    "द्ध",  # ddha
 ]
 
 
 class TestDevanagariPDF:
     def test_fpdf2_importable(self):
-        try:
-            from fpdf import FPDF
-        except ImportError:
+        if importlib.util.find_spec("fpdf") is None:
             pytest.skip("fpdf2 not installed — run: pip install fpdf2")
 
     def test_uharfbuzz_importable(self):
-        try:
-            import uharfbuzz as hb
-        except ImportError:
+        if importlib.util.find_spec("uharfbuzz") is None:
             pytest.skip("uharfbuzz not installed — run: pip install uharfbuzz")
 
     def test_dispute_notice_generates_valid_pdf(self, tmp_path):
@@ -166,22 +161,23 @@ if __name__ == "__main__":
             path = Path(d)
 
             pdf1 = generate_dispute_notice(
-                "Radha Devi / राधा देवी", "Sharma Madam",
-                5000, 2000,
+                "Radha Devi / राधा देवी",
+                "Sharma Madam",
+                5000,
+                2000,
                 [{"date": "2026-11-01", "hours": 8, "amount": 500}],
                 language="hi",
             )
             (path / "notice.pdf").write_bytes(pdf1)
             print(f"✅ Notice PDF: {len(pdf1)} bytes")
 
-            pdf2 = generate_wage_receipt(
-                "Ramesh Kumar", "Verma Sir", 2500, "2026-11-25", 8
-            )
+            pdf2 = generate_wage_receipt("Ramesh Kumar", "Verma Sir", 2500, "2026-11-25", 8)
             (path / "receipt.pdf").write_bytes(pdf2)
             print(f"✅ Receipt PDF: {len(pdf2)} bytes")
 
             # Keep files accessible
             import shutil
+
             out = ROOT / "tests" / "pdf_output"
             out.mkdir(exist_ok=True)
             shutil.copy(path / "notice.pdf", out / "notice.pdf")

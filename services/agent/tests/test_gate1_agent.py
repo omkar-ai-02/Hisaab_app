@@ -167,8 +167,8 @@ class TestVoicePipelineFactory:
         llm_sarvam, ids_sarvam = build_llm(cfg_with_sarvam)
         assert ids_sarvam == [
             "groq:qwen/qwen3.8-27b",
-            "groq:openai/gpt-oss-20b",
             "sarvam:sarvam-105b-conversations",
+            "groq:openai/gpt-oss-20b",
         ]
 
     def test_openrouter_added_when_enabled(self):
@@ -205,7 +205,7 @@ class TestVoicePipelineFactory:
             cb.record_failure("groq:qwen/qwen3.8-27b")
             cfg = _test_settings(SARVAM_LLM_ENABLED=True)
             _, ids = build_llm(cfg)
-            assert ids == ["groq:openai/gpt-oss-20b", "sarvam:sarvam-105b-conversations"]
+            assert ids == ["sarvam:sarvam-105b-conversations", "groq:openai/gpt-oss-20b"]
         finally:
             cb.reset_all()
 
@@ -508,7 +508,8 @@ class TestBudgetAndMetrics:
             primary_sarvam_stt=mock_stt,
             primary_sarvam_tts=mock_tts,
         )
-        assert "Sunita" in agent.greeting_text()
+        assert agent.greeting_text() == "नमस्ते, बोलिए।"
+        assert "Sunita" not in agent.greeting_text()
 
         # Switch mid-conversation to Marathi + verify history truncation
         chat_ctx = llm.ChatContext()
@@ -558,3 +559,50 @@ class TestBudgetAndMetrics:
             assert cap == 3.0
         finally:
             get_agent_settings.cache_clear()
+
+    async def test_greeting_respects_greet_false_and_plays_once_on_first_tap(self, monkeypatch):
+        """Silent prewarm (greet=false) must NOT play greeting; first tap plays cached clip ONCE."""
+        cfg = _test_settings()
+        say_calls: list[dict] = []
+
+        async def _fake_say(session, phrase_key, text, lang, *, allow_interruptions=False):
+            say_calls.append({"key": phrase_key, "text": text, "lang": lang})
+            return True
+
+        monkeypatch.setattr("agent.hisaab_agent.say_cached_or_tts", _fake_say)
+        monkeypatch.setattr(HisaabAgent, "session", property(lambda self: SimpleNamespace()))
+
+        # Case 1: greet=false (prewarm or reconnect within 6h) -> zero greeting
+        a_prewarm = HisaabAgent(settings=cfg, initial_language="hi")
+        a_prewarm.should_greet = False
+        assert await a_prewarm.maybe_play_greeting() is False
+        assert len(say_calls) == 0
+
+        # Case 2: User taps mic on prewarmed room -> attribute greet=true triggers ONE greeting
+        a_prewarm.should_greet = True
+        assert await a_prewarm.maybe_play_greeting() is True
+        assert await a_prewarm.maybe_play_greeting() is False  # idempotent: never replays
+        assert len(say_calls) == 1
+        assert say_calls[0]["key"] == "greeting_default"
+        assert say_calls[0]["text"] == "नमस्ते, बोलिए।"
+
+    async def test_user_participant_metadata_greet_attribute(self):
+        """UserContext parses greet=false from attributes (reconnect/prewarm) vs default true."""
+        tok = _make_jwt("greet-user-1")
+        p_false = SimpleNamespace(
+            identity="greet-user-1",
+            name="Ramesh",
+            metadata=f'{{"supabase_access_token": "{tok}", "language": "mr"}}',
+            attributes={"greet": "false"},
+        )
+        ctx_false = UserContext.from_participant(p_false)
+        assert ctx_false.initial_greet is False
+
+        p_true = SimpleNamespace(
+            identity="greet-user-1",
+            name="Ramesh",
+            metadata=f'{{"supabase_access_token": "{tok}", "language": "mr"}}',
+            attributes={"greet": "true"},
+        )
+        ctx_true = UserContext.from_participant(p_true)
+        assert ctx_true.initial_greet is True

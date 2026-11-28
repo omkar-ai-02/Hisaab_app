@@ -1,7 +1,7 @@
 """
 End-to-end mocked-LLM integration test for the Phase 3 agent tool pipeline.
 Simulates a multi-turn worker session:
-  propose_entry -> correct_draft -> confirm_entry -> get_dues -> cancel_draft(undo)
+  propose_entry -> correct_draft -> confirm_entry -> get_dues -> propose_entry -> cancel_draft
 Checks state persistence, LiveKit draft card data packets, and zero service-key usage.
 """
 
@@ -48,6 +48,7 @@ class _InMemoryStatefulBackend(LedgerBackend):
                 "hours": None,
                 "days": None,
                 "amount_earned": Decimal("1500"),
+                "amount_paid": Decimal("0"),
                 "status": "confirmed",
             }
         }
@@ -91,28 +92,26 @@ class _InMemoryStatefulBackend(LedgerBackend):
             "entry_type": entry_type,
             "hours": hours,
             "days": days,
-            "amount_earned": amount,
+            "amount_earned": Decimal("0") if entry_type == "payment" else amount,
+            "amount_paid": amount if entry_type == "payment" else Decimal("0"),
             "notes": notes,
             "status": "draft",
         }
         return did
 
-    async def update_draft(
-        self,
-        draft_id: str,
-        *,
-        amount: Decimal,
-        hours: Decimal | None,
-        days: Decimal | None,
-        work_date: date,
-        notes: str,
-    ) -> None:
+    async def update_draft(self, draft_id: str, **fields) -> None:
         row = self.entries[draft_id]
-        row["amount_earned"] = amount
-        row["hours"] = hours
-        row["days"] = days
-        row["work_date"] = work_date.isoformat()
-        row["notes"] = notes
+        if "amount" in fields and fields["amount"] is not None:
+            amt = fields["amount"]
+            if row["entry_type"] == "payment":
+                row["amount_paid"] = amt
+            else:
+                row["amount_earned"] = amt
+        if "work_date" in fields and fields["work_date"] is not None:
+            row["work_date"] = fields["work_date"].isoformat()
+        for k, v in fields.items():
+            if k not in ("work_date", "amount") and v is not None:
+                row[k] = v
 
     async def cancel_draft_row(self, draft_id: str) -> None:
         self.entries[draft_id]["status"] = "deleted"
@@ -126,7 +125,7 @@ class _InMemoryStatefulBackend(LedgerBackend):
         self.entries[entry_id]["status"] = "deleted"
 
     async def compute_dues(
-        self, *, employer_id: str | None = None, since: date | None = None
+        self, employer_id: str | None = None, since: date | None = None
     ) -> list[dict]:
         out = []
         for emp in self.employers:
@@ -137,11 +136,8 @@ class _InMemoryStatefulBackend(LedgerBackend):
             cnt = 0
             for ent in self.entries.values():
                 if ent["employer_id"] == emp["id"] and ent["status"] == "confirmed":
-                    amt = Decimal(str(ent["amount_earned"]))
-                    if ent["entry_type"] == "payment":
-                        paid += amt
-                    else:
-                        earned += amt
+                    earned += Decimal(str(ent["amount_earned"]))
+                    paid += Decimal(str(ent["amount_paid"]))
                     cnt += 1
             if cnt > 0 or employer_id == emp["id"]:
                 out.append(
@@ -157,6 +153,21 @@ class _InMemoryStatefulBackend(LedgerBackend):
                 )
         return out
 
+    async def list_confirmed_entries(
+        self,
+        *,
+        employer_id: str | None = None,
+        since: date | None = None,
+        until: date | None = None,
+        limit: int = 20,
+    ) -> list[dict]:
+        rows = [
+            e
+            for e in self.entries.values()
+            if e["status"] == "confirmed" and (not employer_id or e["employer_id"] == employer_id)
+        ]
+        return rows[:limit]
+
     async def find_duplicate(
         self, *, employer_id: str, work_date: date, hours: Decimal | None
     ) -> bool:
@@ -165,24 +176,10 @@ class _InMemoryStatefulBackend(LedgerBackend):
                 ent["employer_id"] == employer_id
                 and ent["work_date"] == work_date.isoformat()
                 and ent["status"] == "confirmed"
+                and (hours is None or ent["hours"] == hours)
             ):
                 return True
         return False
-
-    async def list_confirmed_entries(
-        self,
-        *,
-        employer_id: str | None,
-        since: date | None,
-        until: date | None,
-        limit: int,
-    ) -> list[dict]:
-        rows = [
-            e
-            for e in self.entries.values()
-            if e["status"] == "confirmed" and (not employer_id or e["employer_id"] == employer_id)
-        ]
-        return rows[:limit]
 
 
 def _make_ctx(tools_session_say: AsyncMock) -> SimpleNamespace:
@@ -225,7 +222,7 @@ async def test_multi_turn_voice_ledger_workflow():
     assert res1.reply_required is False
     assert state.pending_draft is not None
     assert published_packets[-1]["action"] == "proposed"
-    assert published_packets[-1]["draft"]["amount"] == 500.0
+    assert Decimal(str(published_packets[-1]["draft"]["amount"])) == Decimal("500")
 
     # Turn 2: Worker corrects amount -> 600
     state.last_user_transcript = "Nahi 600 rupaye likho"
@@ -250,5 +247,5 @@ async def test_multi_turn_voice_ledger_workflow():
     # Turn 5: Undo last confirmed entry
     state.last_user_transcript = "Galat entry ho gayi hata do"
     await tools.cancel_draft(ctx, undo_last_confirmed=True)
-    dues_after = await backend.compute_dues(employer_id="emp-sharma")
+    dues_after = await backend.compute_dues("emp-sharma")
     assert dues_after[0]["total_pending"] == "1500"

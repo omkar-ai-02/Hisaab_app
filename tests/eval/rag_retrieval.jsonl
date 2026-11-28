@@ -1,0 +1,40 @@
+{"id":"rag_01","language":"hi","scheme":"e_shram","query":"ई-श्रम कार्ड क्या होता है?","expected_card_id":"e_shram_what_is","in_kb":true}
+{"id":"rag_02","language":"mr","scheme":"e_shram","query":"ई-श्रम कार्ड म्हणजे काय?","expected_card_id":"e_shram_what_is","in_kb":true}
+{"id":"rag_03","language":"en","scheme":"e_shram","query":"What is e-Shram NDUW card?","expected_card_id":"e_shram_what_is","in_kb":true}
+{"id":"rag_04","language":"hi-mix","scheme":"e_shram","query":"e-Shram card kaun banwa sakta hai age limit kya hai?","expected_card_id":"e_shram_eligibility","in_kb":true}
+{"id":"rag_05","language":"hi","scheme":"e_shram","query":"ई-श्रम कार्ड से क्या फायदे मिलते हैं?","expected_card_id":"e_shram_benefits","in_kb":true}
+{"id":"rag_06","language":"mr","scheme":"e_shram","query":"ई-श्रम नोंदणीसाठी कोणती कागदपत्रे लागतात?","expected_card_id":"e_shram_documents","in_kb":true}
+{"id":"rag_07","language":"hi","scheme":"e_shram","query":"ई-श्रम कार्ड ऑनलाइन या CSC पर कैसे बनेगा?","expected_card_id":"e_shram_how_to_apply","in_kb":true}
+{"id":"rag_08","language":"en","scheme":"e_shram","query":"What is the toll free helpline for e-Shram?","expected_card_id":"e_shram_helpline","in_kb":true}
+{"id":"rag_09","language":"hi","scheme":"pm_sym","query":"पीएम श्रम योगी मानधन पेंशन योजना क्या है?","expected_card_id":"pm_sym_what_is","in_kb":true}
+{"id":"rag_10","language":"mr","scheme":"pm_sym","query":"PM-SYM पेन्शनसाठी वय आणि उत्पन्न मर्यादा किती आहे?","expected_card_id":"pm_sym_eligibility","in_kb":true}
+{"id":"rag_11","language":"hi-mix","scheme":"pm_sym","query":"PM-SYM mein har mahine kitna paisa katta hai?","expected_card_id":"pm_sym_cost","in_kb":true}
+{"id":"rag_12","language":"en","scheme":"pm_sym","query":"Where and how do I enroll in PM-SYM pension?","expected_card_id":"pm_sym_how_to_apply","in_kb":true}
+{"id":"rag_13","language":"hi","scheme":"pmjjby","query":"PMJJBY जीवन ज्योति बीमा योजना क्या है?","expected_card_id":"pmjjby_what_is","in_kb":true}
+{"id":"rag_14","language":"mr","scheme":"pmjjby","query":"PMJJBY साठी वयोमर्यादा आणि पात्रता काय?","expected_card_id":"pmjjby_eligibility","in_kb":true}
+{"id":"rag_15","language":"hi","scheme":"pmjjby","query":"जीवन ज्योति बीमा का सालाना प्रीमियम कितना है?","expected_card_id":"pmjjby_cost","in_kb":true}
+{"id":"rag_16","language":"en","scheme":"pmjjby","query":"How much does PMJJBY life cover cost per year?","expected_card_id":"pmjjby_cost","in_kb":true}
+{"id":"rag_17","language":"hi-mix","scheme":"pmsby","query":"20 rupaye wala accident bima PMSBY kya hai?","expected_card_id":"pmsby_what_is","in_kb":true}
+{"id":"rag_18","language":"mr","scheme":"pmsby","query":"PMSBY अपघात विमा कोण घेऊ शकते?","expected_card_id":"pmsby_eligibility","in_kb":true}
+{"id":"rag_19","language":"hi","scheme":"ayushman_bharat","query":"आयुष्मान भारत कार्ड में कितने लाख का इलाज मिलता है?","expected_card_id":"ayushman_what_is","in_kb":true}
+{"id":"rag_20","language":"en","scheme":"ayushman_bharat","query":"Can a 70 year old senior citizen get Ayushman Bharat?","expected_card_id":"ayushman_eligibility","in_kb":true}
+{"id":"rag_21","language":"mr","scheme":"ayushman_bharat","query":"आयुष्मान कार्ड कसे तपासायचे, हेल्पलाइन नंबर काय?","expected_card_id":"ayushman_helpline","in_kb":true}
+{"id":"rag_22","language":"hi","scheme":"bocw","query":"निर्माण मजदूर BOCW लेबर कार्ड के क्या फायदे हैं?","expected_card_id":"bocw_what_is","in_kb":true}
+{"id":"rag_23","language":"mr","scheme":"bocw","query":"बांधकाम कामगार नोंदणीसाठी किती दिवस काम लागते?","expected_card_id":"bocw_eligibility","in_kb":true}
+{"id":"rag_24","language":"hi-mix","scheme":"bocw","query":"BOCW labour card ke liye kya documents chahiye?","expected_card_id":"bocw_documents","in_kb":true}
+{"id":"rag_25","language":"hi","scheme":"bocw","query":"MAHABOCW निर्माण कार्ड की रजिस्ट्रेशन फीस कितनी है?","expected_card_id":"bocw_cost","in_kb":true}
+{"id":"rag_26","language":"en","scheme":"minimum_wage","query":"Is Code on Wages 2019 in force in India now?","expected_card_id":"minimum_wage_what_is","in_kb":true}
+{"id":"rag_27","language":"hi","scheme":"minimum_wage","query":"क्या केंद्र सरकार ने राष्ट्रीय फ्लोर वेज तय कर दिया है?","expected_card_id":"minimum_wage_floor_wage","in_kb":true}
+{"id":"rag_28","language":"mr","scheme":"minimum_wage","query":"मालकाने कमी मजुरी दिली तर तक्रार कुठे करावी?","expected_card_id":"minimum_wage_how_to_apply","in_kb":true}
+{"id":"rag_29","language":"hi-mix","scheme":"e_shram","query":"EPFO member e-Shram bana sakta hai kya?","expected_card_id":"e_shram_eligibility","in_kb":true}
+{"id":"rag_30","language":"en","scheme":"pm_sym","query":"Monthly pension amount in PM-SYM after 60 years?","expected_card_id":"pm_sym_what_is","in_kb":true}
+{"id":"rag_31","language":"hi","scheme":"pmjjby","query":"क्या 55 साल तक PMJJBY रिन्यू हो सकता है?","expected_card_id":"pmjjby_eligibility","in_kb":true}
+{"id":"rag_32","language":"mr","scheme":"pmsby","query":"PMSBY मध्ये अपघाती मृत्यूनंतर किती पैसे मिळतात?","expected_card_id":"pmsby_what_is","in_kb":true}
+{"id":"rag_33","language":"hi","scheme":"ayushman_bharat","query":"आयुष्मान कार्ड हेल्पलाइन 14555 कैसे काम करती है?","expected_card_id":"ayushman_helpline","in_kb":true}
+{"id":"rag_34","language":"en","scheme":"bocw","query":"Documents required for construction worker board registration","expected_card_id":"bocw_documents","in_kb":true}
+{"id":"rag_35","language":"hi-mix","scheme":"minimum_wage","query":"Agar maalik paisa roke to complaint kahan karein?","expected_card_id":"minimum_wage_how_to_apply","in_kb":true}
+{"id":"rag_36","language":"hi","scheme":"unknown","query":"प्रधानमंत्री किसान सम्मान निधि की अगली किस्त कब आएगी?","expected_card_id":null,"in_kb":false}
+{"id":"rag_37","language":"mr","scheme":"unknown","query":"लाडकी बहीण योजनेचे पैसे कधी मिळणार?","expected_card_id":null,"in_kb":false}
+{"id":"rag_38","language":"en","scheme":"unknown","query":"How do I get a passport for working in Dubai?","expected_card_id":null,"in_kb":false}
+{"id":"rag_39","language":"hi-mix","scheme":"unknown","query":"Mujhe car loan aur home loan EMI batayein.","expected_card_id":null,"in_kb":false}
+{"id":"rag_40","language":"hi","scheme":"unknown","query":"आयकर रिटर्न ITR फाइल करने की आखिरी तारीख क्या है?","expected_card_id":null,"in_kb":false}

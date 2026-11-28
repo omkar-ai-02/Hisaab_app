@@ -40,13 +40,28 @@ def today_ist() -> date:
     return datetime.now(IST).date()
 
 
-def resolve_day_ref(day_ref: str | None, *, today: date | None = None) -> ResolvedDate:
+def resolve_day_ref(
+    day_ref: str | None, *, today: date | None = None, transcript: str = ""
+) -> ResolvedDate:
     """
     Resolve `day_ref` ('today' | 'yesterday' | 'day_before' | 'YYYY-MM-DD') in Asia/Kolkata.
+    If LLM omitted `day_ref` (defaulting to 'today') while the user explicitly spoke a past
+    day marker ('kal', 'parso', 'parva'), infer from `transcript`.
     Raises ValueError on malformed ISO dates.
     """
     ref_today = today or today_ist()
     raw = (day_ref or "today").strip().lower()
+
+    if raw in ("today", "aaj", "आज") and transcript:
+        low_tx = f" {transcript.lower()} "
+        if not any(tok in low_tx for tok in (" aaj ", " आज ", " today ")):
+            if any(
+                tok in low_tx
+                for tok in (" परसों ", " parso ", " parson ", " परवा ", " परवाचे ", " parva ")
+            ):
+                raw = "day_before"
+            elif any(tok in low_tx for tok in (" कल ", " kal ", " काल ", " yesterday ")):
+                raw = "yesterday"
 
     if raw in ("today", "aaj", "आज"):
         resolved = ref_today

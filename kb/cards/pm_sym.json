@@ -1,0 +1,78 @@
+[
+  {
+    "id": "pm_sym_what_is",
+    "scheme": "pm_sym",
+    "intent": "what_is",
+    "question_variants": {
+      "en": ["What is PM-SYM pension scheme?", "What is Shram Yogi Maandhan?"],
+      "hi": ["पीएम श्रम योगी मानधन योजना क्या है?", "PM-SYM पेंशन क्या है?"],
+      "mr": ["पीएम श्रम योगी मानधन योजना काय आहे?", "PM-SYM पेन्शन म्हणजे काय?"]
+    },
+    "spoken_en": "PM-SYM is a voluntary contributory pension scheme giving eligible unorganized workers an assured ₹3,000 monthly pension after age 60, with matching government contribution. Check maandhan.in.",
+    "spoken_hi": "पीएम-एसवाईएम असंगठित कामगारों की पेंशन योजना है जिसमें 60 साल के बाद ₹3,000 मासिक पेंशन मिलती है। सरकार बराबर योगदान देती है। maandhan.in देखें।",
+    "spoken_mr": "पीएम-एसवायएम ही असंघटित कामगारांसाठी पेन्शन योजना असून वयाच्या 60 नंतर ₹3,000 मासिक पेन्शन मिळते. सरकार समभाग भरते. maandhan.in पहा.",
+    "long_text_en": "Pradhan Mantri Shram Yogi Maan-dhan (PM-SYM) is a voluntary 50:50 contributory pension scheme managed via maandhan.in and Ministry of Labour, guaranteeing ₹3,000/month pension upon turning 60.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "pm_sym_eligibility",
+    "scheme": "pm_sym",
+    "intent": "eligibility",
+    "question_variants": {
+      "en": ["Who is eligible for PM-SYM?", "PM-SYM income and age limit"],
+      "hi": ["PM-SYM पेंशन के लिए कौन पात्र है?", "मानधन योजना की उम्र और कमाई सीमा क्या है?"],
+      "mr": ["PM-SYM साठी पात्रता काय आहे?", "मानधन योजनेसाठी वय आणि उत्पन्न मर्यादा काय?"]
+    },
+    "spoken_en": "Unorganized workers aged 18 to 40 earning ₹15,000 or less per month can join if not paying income tax and not in EPFO, ESIC, or NPS. Confirm at maandhan.in or CSC.",
+    "spoken_hi": "18 से 40 साल के असंगठित कामगार जिनकी मासिक कमाई ₹15,000 या कम है और जो आयकर, EPFO, ESIC या NPS में नहीं हैं, जुड़ सकते हैं। maandhan.in देखें।",
+    "spoken_mr": "18 ते 40 वयोगटातील असंघटित कामगार ज्यांचे मासिक उत्पन्न ₹15,000 किंवा कमी आहे आणि कर, EPFO, ESIC, NPS मध्ये नाहीत ते पात्र आहेत. maandhan.in पहा.",
+    "long_text_en": "Entry age: 18–40 years. Monthly income: ₹15,000 or below. Must be an unorganized worker and NOT an income-tax payer or member of EPFO, ESIC, or NPS.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "pm_sym_cost",
+    "scheme": "pm_sym",
+    "intent": "cost",
+    "question_variants": {
+      "en": ["How much monthly contribution does PM-SYM cost?"],
+      "hi": ["PM-SYM में हर महीने कितने पैसे कटते हैं?", "मानधन का प्रीमियम कितना है?"],
+      "mr": ["PM-SYM मध्ये दरमहा किती पैसे भरावे लागतात?"]
+    },
+    "spoken_en": "Monthly subscriber contribution ranges from ₹55 at age 18 up to ₹200 at age 40, matched equally by the government via bank auto-debit. Confirm rates on maandhan.in.",
+    "spoken_hi": "उम्र के अनुसार ₹55 (18 साल पर) से ₹200 (40 साल पर) प्रति माह योगदान बैंक से कटता है, और सरकार बराबर राशि मिलाती है। maandhan.in देखें।",
+    "spoken_mr": "वयानुसार दरमहा ₹55 (वय 18) ते ₹200 (वय 40) हप्ता बँक खात्यातून कापला जातो आणि सरकार तेवढाच हिस्सा देते. maandhan.in वर पहा.",
+    "long_text_en": "Subscriber contributions by entry age (matched 50:50 by Central Govt): age 18 = ₹55/mo, age 25 = ₹80/mo, age 30 = ₹105/mo, age 35 = ₹150/mo, age 40 = ₹200/mo.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "pm_sym_how_to_apply",
+    "scheme": "pm_sym",
+    "intent": "how_to_apply",
+    "question_variants": {
+      "en": ["How to enroll in PM-SYM?", "PM-SYM apply online or CSC helpline"],
+      "hi": ["PM-SYM मानधन योजना में आवेदन कैसे करें?"],
+      "mr": ["PM-SYM योजनेत नाव नोंदणी कशी करावी?"]
+    },
+    "spoken_en": "Enroll at any CSC center or maandhan.in using Aadhaar and your savings/Jan-Dhan bank account. For help call 14434.",
+    "spoken_hi": "नजदीकी CSC केंद्र या maandhan.in पर आधार और बैंक खाते से जुड़ सकते हैं। मदद के लिए 14434 पर कॉल करें।",
+    "spoken_mr": "जवळच्या CSC केंद्रात किंवा maandhan.in वर आधार आणि बँक खात्याद्वारे नोंदणी करता येते. मदतीसाठी 14434 वर कॉल करा.",
+    "long_text_en": "Visit a Common Service Center (CSC) or maandhan.in with Aadhaar, savings/Jan-Dhan bank account (with IFSC), and Aadhaar-linked mobile number. Toll-free helpline: 14434.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  }
+]

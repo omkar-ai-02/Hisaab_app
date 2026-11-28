@@ -103,9 +103,10 @@ class TestLiveKitToken:
         reset_at: datetime | None = None,
         rooms: list | None = None,
         list_rooms_exc: Exception | None = None,
+        delete_room_mock: AsyncMock | None = None,
         headers: dict | None = None,
     ):
-        """POST with mocked verify_supabase_jwt + Supabase profile + LiveKit room list."""
+        """POST with mocked verify_supabase_jwt + Supabase profile + LiveKit room service."""
         from app.main import app
         from app.routers.auth import verify_supabase_jwt
 
@@ -113,14 +114,21 @@ class TestLiveKitToken:
         app.dependency_overrides[verify_supabase_jwt] = lambda: auth_data
 
         mock_sb = _mock_profile_supabase(minutes_used, reset_at=reset_at)
-        mock_rooms = AsyncMock(
+        list_rooms = AsyncMock(
             side_effect=list_rooms_exc if list_rooms_exc else None,
-            return_value=rooms if rooms is not None else [],
+            return_value=SimpleNamespace(rooms=rooms if rooms is not None else []),
+        )
+        lkapi = SimpleNamespace(
+            room=SimpleNamespace(
+                list_rooms=list_rooms,
+                delete_room=delete_room_mock or AsyncMock(),
+            ),
+            aclose=AsyncMock(),
         )
         try:
             with (
                 patch("app.services.token_service._get_user_supabase", return_value=mock_sb),
-                patch("app.services.token_service.list_active_livekit_rooms", mock_rooms),
+                patch("app.services.token_service.LiveKitAPI", return_value=lkapi),
             ):
                 return client.post(
                     self._ENDPOINT,
@@ -220,12 +228,31 @@ class TestLiveKitToken:
         resp = self._post(client, minutes_used=30.0, reset_at=yesterday)
         assert resp.status_code == 200
 
-    def test_already_active_session_returns_409(self, client):
-        """An existing active LiveKit room for this user returns 409 ALREADY_ACTIVE."""
+    def test_same_user_room_takeover_deletes_old_room_and_mints_new(self, client):
+        """A second token request for the same user deletes the old room and succeeds (takeover)."""
         existing = SimpleNamespace(name="hisaab-aaaabbbb-1700000000", num_participants=1)
-        resp = self._post(client, rooms=[existing])
-        assert resp.status_code == 409
-        assert resp.json()["error_code"] == "ALREADY_ACTIVE"
+        delete_mock = AsyncMock()
+        resp = self._post(client, rooms=[existing], delete_room_mock=delete_mock)
+        assert resp.status_code == 200
+        delete_mock.assert_awaited_once()
+        assert resp.json()["room_name"] != existing.name
+
+    def test_stale_empty_rooms_not_counted_toward_capacity(self, client):
+        """Empty rooms (`num_participants == 0`) do not count toward GLOBAL_CONCURRENT_SESSIONS."""
+        stale_rooms = [
+            SimpleNamespace(name=f"hisaab-other{i}-1700000000", num_participants=0)
+            for i in range(6)
+        ]
+        resp = self._post(client, rooms=stale_rooms)
+        assert resp.status_code == 200
+
+    def test_room_config_sets_empty_timeout_and_greet_attribute(self, client):
+        """Token sets emptyTimeout=20 and attributes.greet matching body.greet."""
+        resp = self._post(client, body={"language": "hi-mix", "greet": False})
+        assert resp.status_code == 200
+        decoded = jwt.decode(resp.json()["token"], options={"verify_signature": False})
+        assert decoded["roomConfig"].get("emptyTimeout") == 20
+        assert decoded.get("attributes", {}).get("greet") == "false"
 
     def test_global_capacity_full_returns_service_busy(self, client):
         """When global concurrent sessions hit cap, return 503 SERVICE_BUSY."""

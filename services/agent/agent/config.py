@@ -68,9 +68,10 @@ LLM_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
     "google/gemini-3.5-flash": (1.50, 9.00),
     "deepseek/deepseek-v4.1-flash": (0.0507, 0.2028),
     "deepseek/deepseek-chat": (0.2574, 1.0287),
-    # Sarvam LLM placeholder estimate (~$0.30/$1.00 per 1M equiv until official token sheet)
-    "sarvam-105b": (0.30, 1.00),
-    "sarvam-105b-conversations": (0.30, 1.00),
+    # Sarvam LLM Token Factory intro pricing (checked 2026-11-29 via docs.sarvam.ai):
+    # ₹10.00 / 1M input (₹0.25 cached), ₹25.00 / 1M output -> ~$0.118 / $0.294 at ₹85/USD
+    "sarvam-105b": (0.118, 0.294),
+    "sarvam-105b-conversations": (0.118, 0.294),
 }
 
 PRICING = PricingMetadata()
@@ -152,7 +153,9 @@ class AgentSettings(BaseSettings):
     elevenlabs_tts_voice_id: str = Field("hpp4J3VqNfWAUOO0d1Us", alias="ELEVENLABS_TTS_VOICE_ID")
 
     # ── Embedding ────────────────────────────────────────────────────────
-    embedding_backend: str = Field("local", alias="EMBEDDING_BACKEND")
+    # Selected routed_lexical (<155MB RSS w/ Silero vs >825MB OOM on 512Mi container)
+    embedding_backend: str = Field("routed_lexical", alias="EMBEDDING_BACKEND")
+    enable_rag_tier2: bool = Field(False, alias="ENABLE_RAG_TIER2")
 
     # ── Sarvam cost control ───────────────────────────────────────────────
     tts_chars_per_session_cap: int = Field(2000, alias="TTS_CHARS_PER_SESSION_CAP")

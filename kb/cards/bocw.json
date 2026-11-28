@@ -1,0 +1,78 @@
+[
+  {
+    "id": "bocw_what_is",
+    "scheme": "bocw",
+    "intent": "what_is",
+    "question_variants": {
+      "en": ["What is BOCW construction worker welfare board?"],
+      "hi": ["BOCW निर्माण श्रमिक कल्याण बोर्ड क्या है?", "लेबर कार्ड क्या होता है?"],
+      "mr": ["बांधकाम कामगार नोंदणी काय आहे?", "MAHABOCW म्हणजे काय?"]
+    },
+    "spoken_en": "State BOCW Welfare Boards under the Code on Social Security provide registered construction workers medical aid, maternity help, children education scholarships, and accident relief. Confirm on your state labour portal or labour.gov.in.",
+    "spoken_hi": "सामाजिक सुरक्षा संहिता के तहत राज्य निर्माण श्रमिक कल्याण बोर्ड पंजीकृत निर्माण मजदूरों को इलाज, पढ़ाई छात्रवृत्ति, मातृत्व और दुर्घटना सहायता देते हैं। राज्य पोर्टल या labour.gov.in देखें।",
+    "spoken_mr": "सामाजिक सुरक्षा संहितेअंतर्गत राज्य बांधकाम कामगार कल्याण मंडळ नोंदणीकृत कामगारांना वैद्यकीय मदत, शिक्षण शिष्यवृत्ती आणि अपघात सहाय्य देते. राज्य पोर्टल पहा.",
+    "long_text_en": "Building and Other Construction Workers (BOCW) Welfare Boards operate per state (such as MAHABOCW in Maharashtra) under the Code on Social Security, 2020 (effective Nov 21, 2025), offering medical, maternity, education scholarship, safety kit, and accident benefits.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "bocw_eligibility",
+    "scheme": "bocw",
+    "intent": "eligibility",
+    "question_variants": {
+      "en": ["Who can register for BOCW construction card?", "How many work days for BOCW?"],
+      "hi": ["निर्माण मजदूर लेबर कार्ड के लिए कौन पात्र है?", "BOCW के लिए कितने दिन काम जरूरी है?"],
+      "mr": ["बांधकाम कामगार नोंदणीसाठी किती दिवस काम आवश्यक आहे?", "BOCW वयोमर्यादा किती?"]
+    },
+    "spoken_en": "Construction workers aged 18 to 60 who worked at least 90 days in building or construction during the past 12 months can register with their State Board. Confirm at labour.gov.in.",
+    "spoken_hi": "18 से 60 साल के निर्माण कामगार जिन्होंने पिछले 12 महीनों में कम से कम 90 दिन निर्माण कार्य किया हो, राज्य बोर्ड में पंजीकरण करा सकते हैं। labour.gov.in देखें।",
+    "spoken_mr": "18 ते 60 वयोगटातील ज्या बांधकाम कामगारांनी मागील 12 महिन्यांत किमान 90 दिवस बांधकाम केले आहे ते राज्य मंडळाकडे नोंदणी करू शकतात.",
+    "long_text_en": "Workers must be between 18 and 60 years old and must have engaged in building or construction work for at least 90 days in the preceding 12 months. Registration renews annually in most states.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "bocw_documents",
+    "scheme": "bocw",
+    "intent": "documents",
+    "question_variants": {
+      "en": ["What documents are required for BOCW construction registration?"],
+      "hi": ["निर्माण श्रमिक कार्ड के लिए क्या कागज़ चाहिए?"],
+      "mr": ["बांधकाम कामगार नोंदणीसाठी कोणती कागदपत्रे लागतात?"]
+    },
+    "spoken_en": "Keep Aadhaar, age proof, a signed 90-day construction work certificate from employer or contractor, bank passbook, and photos ready. Confirm exact state form on your state BOCW portal.",
+    "spoken_hi": "आधार कार्ड, उम्र का प्रमाण, ठेकेदार या मालिक से 90 दिन काम का प्रमाणपत्र, बैंक पासबुक और फोटो रखें। सटीक फॉर्म राज्य BOCW पोर्टल पर देखें।",
+    "spoken_mr": "आधार कार्ड, वयाचा दाखला, मालक किंवा कंत्राटदाराचे 90 दिवसांच्या कामाचे प्रमाणपत्र, बँक पासबुक आणि फोटो आवश्यक असतात. राज्य पोर्टलवर तपासा.",
+    "long_text_en": "Typical documents: age & ID proof (Aadhaar/Voter ID), 90-day construction work certificate from employer/contractor or authorised inspector, Aadhaar-linked bank passbook, photos, and self-declaration.",
+    "source_url": "https://labour.gov.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": true,
+    "needs_native_review": true
+  },
+  {
+    "id": "bocw_cost",
+    "scheme": "bocw",
+    "intent": "cost",
+    "question_variants": {
+      "en": ["What is the registration fee for BOCW / MAHABOCW card?"],
+      "hi": ["लेबर कार्ड या BOCW पंजीकरण की फीस कितनी है?"],
+      "mr": ["बांधकाम कामगार नोंदणी फी किती आहे?"]
+    },
+    "spoken_en": "State BOCW registration fees vary by state and could not be directly verified from an official state circular here. Check mahabocw.in or your state labour department portal.",
+    "spoken_hi": "BOCW पंजीकरण शुल्क अलग-अलग राज्यों में भिन्न होता है और आधिकारिक परिपत्र से अभी सत्यापित नहीं है। अपने राज्य श्रम विभाग या mahabocw.in पर जांचें।",
+    "spoken_mr": "बांधकाम कामगार नोंदणी फी राज्यानुसार बदलते आणि अधिकृत परिपत्रकातून येथे पडताळलेली नाही. कृपया mahabocw.in किंवा राज्य कामगार पोर्टलवर तपासा.",
+    "long_text_en": "Registration and annual subscription fees are notified separately by each State BOCW Welfare Board (unverified exact figure here — check https://mahabocw.in/ or your state labour portal directly).",
+    "source_url": "https://mahabocw.in/",
+    "fetched_at": "2026-11-29",
+    "last_verified": "2026-11-29",
+    "verified": false,
+    "needs_native_review": true
+  }
+]

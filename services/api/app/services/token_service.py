@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 
 from livekit.api import (
     AccessToken,
+    DeleteRoomRequest,
     ListRoomsRequest,
     LiveKitAPI,
     RoomAgentDispatch,
@@ -30,6 +31,8 @@ logger = logging.getLogger("hisaab.api.token")
 AGENT_NAME = "hisaab"
 # Short TTL: token only needs to cover initial WebRTC room connection
 TOKEN_TTL_MINUTES = 15
+# Close empty LiveKit rooms quickly so idle/navigated-away rooms do not waste minutes
+ROOM_EMPTY_TIMEOUT_SECONDS = 20
 
 
 class VoiceSessionGuardError(Exception):
@@ -128,44 +131,65 @@ async def list_active_livekit_rooms() -> list:
 async def check_active_session_and_capacity(user_id: str) -> None:
     """
     Ensure:
-      1. The user does not already have an active LiveKit room (`ALREADY_ACTIVE`, 409).
-      2. LiveKit concurrent session capacity is not exhausted (`SERVICE_BUSY`, 503).
+      1. If the same user already has a room (active or stale), delete it so
+         latest session wins cleanly (takeover instead of ALREADY_ACTIVE 409).
+      2. Stale/empty rooms (`num_participants == 0`) are ignored for capacity.
+      3. Global concurrent active session limit is still enforced (`SERVICE_BUSY`, 503).
     """
     settings = get_settings()
     user_prefix = f"hisaab-{user_id[:8]}-"
 
+    lkapi = LiveKitAPI(
+        url=settings.livekit_url,
+        api_key=settings.livekit_api_key,
+        api_secret=settings.livekit_api_secret,
+    )
     try:
-        rooms = await list_active_livekit_rooms()
-    except Exception as exc:
-        msg = str(exc).lower()
-        # Surface LiveKit Cloud capacity / rate limit errors clearly instead of hanging
-        if any(tok in msg for tok in ("429", "503", "limit", "capacity", "concurrent", "busy")):
+        try:
+            resp = await asyncio.wait_for(
+                lkapi.room.list_rooms(ListRoomsRequest()),
+                timeout=5.0,
+            )
+            rooms = list(resp.rooms)
+        except Exception as exc:
+            msg = str(exc).lower()
+            if any(tok in msg for tok in ("429", "503", "limit", "capacity", "concurrent", "busy")):
+                raise VoiceSessionGuardError(
+                    status_code=503,
+                    error_code="SERVICE_BUSY",
+                    detail="Voice servers are busy right now. Please try again in a moment.",
+                ) from exc
+            logger.warning("LiveKit room list check skipped (%s)", type(exc).__name__)
+            return
+
+        remaining_active = []
+        for room in rooms:
+            rname = getattr(room, "name", "")
+            npart = getattr(room, "num_participants", 0)
+            if rname.startswith(user_prefix):
+                try:
+                    await asyncio.wait_for(
+                        lkapi.room.delete_room(DeleteRoomRequest(room=rname)),
+                        timeout=3.0,
+                    )
+                    logger.info("Replaced previous user room during takeover")
+                except Exception as exc:
+                    logger.warning("Failed deleting old user room (%s)", type(exc).__name__)
+                continue
+            if npart > 0:
+                remaining_active.append(room)
+
+        if len(remaining_active) >= settings.global_concurrent_sessions:
             raise VoiceSessionGuardError(
                 status_code=503,
                 error_code="SERVICE_BUSY",
-                detail="Voice servers are busy right now. Please try again in a moment.",
-            ) from exc
-        logger.warning("LiveKit room list check skipped (%s)", type(exc).__name__)
-        return
-
-    active_rooms = [r for r in rooms if getattr(r, "num_participants", 1) > 0]
-    for room in active_rooms:
-        if getattr(room, "name", "").startswith(user_prefix):
-            raise VoiceSessionGuardError(
-                status_code=409,
-                error_code="ALREADY_ACTIVE",
-                detail="You already have an active voice session running.",
+                detail=(
+                    f"All {settings.global_concurrent_sessions} voice slots are currently busy. "
+                    "Please try again shortly."
+                ),
             )
-
-    if len(active_rooms) >= settings.global_concurrent_sessions:
-        raise VoiceSessionGuardError(
-            status_code=503,
-            error_code="SERVICE_BUSY",
-            detail=(
-                f"All {settings.global_concurrent_sessions} voice slots are currently busy. "
-                "Please try again shortly."
-            ),
-        )
+    finally:
+        await lkapi.aclose()
 
 
 def mint_livekit_token(
@@ -174,16 +198,11 @@ def mint_livekit_token(
     supabase_jwt: str,
     room_name: str | None = None,
     language: str = "hi",
+    greet: bool = True,
 ) -> tuple[str, str]:
     """
-    Mint a short-lived (15 min) LiveKit JWT with explicit agent dispatch (`agent_name="hisaab"`).
-    Embeds only non-sensitive hints (language, display_name, user_id, issued_at)
-    plus the user's Supabase access token in participant metadata so the agent
-    can build a user-scoped Supabase client (RLS enforced, no service key).
-
-    NEVER log the returned token or participant metadata.
-
-    Returns: (livekit_token, room_name)
+    Mint a short-lived (15 min) LiveKit JWT with explicit agent dispatch (`agent_name="hisaab"`),
+    short empty_timeout (20s), and initial `greet` participant attribute.
     """
     settings = get_settings()
     now = int(time.time())
@@ -205,6 +224,7 @@ def mint_livekit_token(
         .with_identity(user_id)
         .with_name(display_name)
         .with_metadata(metadata)
+        .with_attributes({"greet": "true" if greet else "false"})
         .with_grants(
             VideoGrants(
                 room_join=True,
@@ -215,6 +235,7 @@ def mint_livekit_token(
         )
         .with_room_config(
             RoomConfiguration(
+                empty_timeout=ROOM_EMPTY_TIMEOUT_SECONDS,
                 agents=[RoomAgentDispatch(agent_name=AGENT_NAME)],
             )
         )

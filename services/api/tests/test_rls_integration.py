@@ -373,6 +373,18 @@ class TestSupabaseRLSIsolation:
                     }
                 ).execute()
 
+            # 7b. kb_chunks: public read allowed; client writes strictly denied
+            kb_read = client_a.table("kb_chunks").select("id").limit(1).execute()
+            assert isinstance(kb_read.data, list)
+            with pytest.raises(APIError):
+                client_a.table("kb_chunks").insert(
+                    {
+                        "scheme": "e_shram",
+                        "language": "en",
+                        "chunk_text": "tamper attempt",
+                    }
+                ).execute()
+
         finally:
             # 8. Clean up ephemeral test data and auth users via admin client
             cleanup_tables = (
